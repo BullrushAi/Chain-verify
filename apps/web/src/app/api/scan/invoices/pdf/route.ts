@@ -36,9 +36,10 @@ export async function POST(request: NextRequest) {
   outForm.append('file', file, file.name || 'invoice.pdf');
 
   // Do not set Content-Type: fetch supplies the multipart boundary.
-  return proxyToApi(upstreamUrl('/scan-pdf', request), {
+  const upstream = upstreamUrl('/scan-pdf', request);
+  return proxyToApi(upstream, {
     method: 'POST',
-    headers: forwardHeaders(request),
+    headers: forwardHeaders(request, upstream, 'POST'),
     body: outForm,
   });
 }

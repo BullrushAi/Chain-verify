@@ -32,6 +32,7 @@ import type { AuthenticatedUser } from '../auth/types.js';
 import { InvoiceProofService } from './invoice-proof.service.js';
 import type { InvoiceScanRequestBody } from './invoice-proof-scan.runner.js';
 import { timingSafeEqual } from 'crypto';
+import { resolveClientIp } from '../../common/client-ip.js';
 
 function verifyWebhookSecret(header: string | undefined): void {
   const secret = process.env.INVOICEPROOF_WEBHOOK_SECRET;
@@ -66,9 +67,14 @@ function verifyInboundEmailSecret(header: string | undefined): void {
   }
 }
 
+/**
+ * Client address for the free-scan gate (A-M2, RULINGS X1-X5; H-M2): the edge's
+ * True-Client-IP, else the socket peer (never any X-Forwarded-For entry), or the web
+ * proxy's visitor-IP header when, and only when, its HMAC signature verifies.
+ * See common/client-ip.ts.
+ */
 function clientIp(req: Request): string {
-  const fwd = req.headers['x-forwarded-for'];
-  return (typeof fwd === 'string' ? fwd.split(',')[0]?.trim() : null) || req.ip || 'unknown';
+  return resolveClientIp(req);
 }
 
 function parseCsvRows(text: string): Record<string, unknown>[] {

@@ -1,0 +1,3092 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 demo missing output 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "Missing required field: output",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 demo software_delivery disallowed credential field 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "Field "netlifyToken" is not permitted for unauthenticated demo verification — credentials, deploy platforms, file uploads, and live-site checks are disabled in demo mode.",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 empty-object output 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "output must not be an empty object — provide at least one field to verify",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 evidence payload over 100KB 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "evidence payload exceeds 100KB limit",
+    "statusCode": 400,
+  },
+  "calls": {
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+  },
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 evidence string over 10000 chars 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "Each evidence string must not exceed 10000 characters",
+    "statusCode": 400,
+  },
+  "calls": {
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+  },
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 missing output 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "Missing required field: output",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 missing source_type (verify) 1`] = `
+{
+  "body": {
+    "allowed_values": [
+      "api_output",
+      "agent_activity",
+      "audit_proof",
+      "document",
+      "workflow_event",
+      "software_delivery",
+    ],
+    "error": "BAD_REQUEST",
+    "message": "source_type is required",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 null output 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "Missing required field: output",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 oversized output 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "Input too long — maximum 50,000 characters",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 software_delivery git path invalid DTO (authenticated) 1`] = `
+{
+  "body": {
+    "details": [
+      "repoName is required inside output.",
+      "beforeSha is required inside output.",
+      "afterSha is required inside output.",
+      "jobStartedAt is required inside output.",
+      "tier is required inside output.",
+      "jobType is required inside output.",
+    ],
+    "docs": "https://chainverify.org/agent-gate/docs#software-delivery-verification",
+    "error": "BAD_REQUEST",
+    "example": {
+      "output": {
+        "afterSha": "def456",
+        "beforeSha": "abc123",
+        "jobStartedAt": "<iso>",
+        "jobType": "NEW_FEATURE",
+        "repoName": "repo",
+        "repoOwner": "owner",
+        "tier": "BASIC",
+      },
+      "rules": [
+        "auto",
+      ],
+      "source_type": "software_delivery",
+    },
+    "message": "Invalid software_delivery payload",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 software_delivery plain string 1`] = `
+{
+  "body": {
+    "error": "Bad Request",
+    "message": "software_delivery requires structured output. Provide at least one of: delivery_statement, deployment_report, release_notes. Plain text string is not accepted for software_delivery.",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 400 unknown source_type 1`] = `
+{
+  "body": {
+    "allowed_values": [
+      "api_output",
+      "agent_activity",
+      "audit_proof",
+      "document",
+      "workflow_event",
+      "software_delivery",
+    ],
+    "error": "BAD_REQUEST",
+    "message": "source_type "not_a_type" is not recognized",
+    "statusCode": 400,
+  },
+  "calls": {},
+  "status": 400,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 413 request body over the host JSON parser limit 1`] = `
+{
+  "body": {
+    "message": "request entity too large",
+    "statusCode": 413,
+  },
+  "calls": {},
+  "status": 413,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 429 anonymous pool exhausted at 500 1`] = `
+{
+  "body": {
+    "message": "Monthly verification limit reached (500/500). Upgrade to Pro for higher limits.",
+    "statusCode": 429,
+  },
+  "calls": {
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "anonymous",
+          },
+        },
+      ],
+    ],
+  },
+  "status": 429,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 429 entitlement quota exhausted 1`] = `
+{
+  "body": {
+    "message": "Monthly verification limit reached (3/3). Upgrade to Pro for higher limits.",
+    "statusCode": 429,
+  },
+  "calls": {
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.getActiveProofEntitlement": [
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+  },
+  "status": 429,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 429 free plan quota exhausted (no entitlement) 1`] = `
+{
+  "body": {
+    "message": "Monthly verification limit reached (10/10). Upgrade to Pro for higher limits.",
+    "statusCode": 429,
+  },
+  "calls": {
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+  },
+  "status": 429,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > 503 LLM unavailable 1`] = `
+{
+  "body": {
+    "confidence": 0,
+    "findings": [],
+    "message": "Verification temporarily unavailable. Please retry or contact support.",
+    "risk": "unknown",
+    "status": "needs_review",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        "document",
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "AUDIT_PROOF",
+      ],
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "DOCUMENT_VERIFY",
+        "API_PUSH",
+        "Task: document",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "NEEDS_REVIEW",
+        {
+          "outputSummary": "Verification temporarily unavailable — LLM service unreachable.",
+        },
+      ],
+    ],
+  },
+  "status": 503,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok agent_activity (org) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        "agent_activity",
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "AUDIT_PROOF",
+      ],
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "proofService.createProof": [
+      [
+        "org_char_001",
+        "run_char_001",
+        "COMPLIANCE_SCAN",
+        "COMPLIANCE",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "agent_activity",
+            "submitted_output": {
+              "summary": "All milestones met on schedule.",
+              "title": "Quarterly summary",
+            },
+            "task": "agent_activity",
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "COMPLIANCE_SCAN",
+        "API_PUSH",
+        "Task: agent_activity",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok anonymous pool below 500 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "claim_token": "claim_char_001",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        undefined,
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "anonymous",
+          },
+        },
+      ],
+    ],
+    "prisma.verificationRun.update": [
+      [
+        {
+          "data": {
+            "claimToken": "claim_char_001",
+          },
+          "where": {
+            "id": "run_char_001",
+          },
+        },
+      ],
+    ],
+    "proofClaim.generateClaimToken": [
+      [],
+    ],
+    "proofService.createProof": [
+      [
+        "anonymous",
+        "run_char_001",
+        "INVOICE_AUDIT",
+        "INVOICE",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "api_output",
+            "submitted_output": {
+              "summary": "All milestones met on schedule.",
+              "title": "Quarterly summary",
+            },
+            "task": null,
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "anonymous",
+        "INVOICE_AUDIT",
+        "API_PUSH",
+        "API verification submitted via POST /api/verify",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "anonymous",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "anonymous",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 201,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok api_output (org) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        undefined,
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "proofService.createProof": [
+      [
+        "org_char_001",
+        "run_char_001",
+        "INVOICE_AUDIT",
+        "INVOICE",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "api_output",
+            "submitted_output": {
+              "summary": "All milestones met on schedule.",
+              "title": "Quarterly summary",
+            },
+            "task": null,
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "INVOICE_AUDIT",
+        "API_PUSH",
+        "API verification submitted via POST /api/verify",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok audit_proof (org) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "conduit_proof_id": null,
+    "confidence": 0,
+    "confidence_cap_reason": null,
+    "controls": {
+      "coverage": {
+        "controls_executed": 0,
+        "controls_expected": 11,
+        "details": [
+          {
+            "control_id": "AP-C1",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (approval_matrix).",
+          },
+          {
+            "control_id": "AP-C2",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (approval_matrix).",
+          },
+          {
+            "control_id": "AP-C3",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (policy).",
+          },
+          {
+            "control_id": "AP-C4",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (policy).",
+          },
+          {
+            "control_id": "AP-C5",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (risk_register).",
+          },
+          {
+            "control_id": "AP-C6",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (risk_register).",
+          },
+          {
+            "control_id": "AP-C7",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (risk_register).",
+          },
+          {
+            "control_id": "AP-C8",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (exception_log).",
+          },
+          {
+            "control_id": "AP-C9",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (policy).",
+          },
+          {
+            "control_id": "AP-C10",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (policy).",
+          },
+          {
+            "control_id": "AP-C11",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (risk_register).",
+          },
+        ],
+        "failed": 0,
+        "passed": 0,
+        "skipped": 11,
+        "unable_to_run": 0,
+        "warned": 0,
+      },
+      "coverage_summary": {
+        "checked": 0,
+        "failed": 0,
+        "passed": 0,
+        "skipped": 11,
+        "total_controls": 11,
+      },
+      "failed": [],
+      "passed": [],
+      "skipped": [
+        "AP-C1",
+        "AP-C2",
+        "AP-C3",
+        "AP-C4",
+        "AP-C5",
+        "AP-C6",
+        "AP-C7",
+        "AP-C8",
+        "AP-C9",
+        "AP-C10",
+        "AP-C11",
+      ],
+    },
+    "controls_skipped": [
+      {
+        "controlId": "policy_present",
+        "reason": "needs_more_evidence: policy text absent",
+      },
+      {
+        "controlId": "risk_register_present",
+        "reason": "needs_more_evidence: risk register absent",
+      },
+      {
+        "controlId": "approval_matrix_present",
+        "reason": "needs_more_evidence: approval matrix / signature evidence absent",
+      },
+      {
+        "controlId": "AP-C1",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C2",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C3",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C4",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C5",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C6",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C7",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C8",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C9",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C10",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+      {
+        "controlId": "AP-C11",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+    ],
+    "coverage": {
+      "controls_executed": 0,
+      "controls_expected": 11,
+      "details": [
+        {
+          "control_id": "AP-C1",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (approval_matrix).",
+        },
+        {
+          "control_id": "AP-C2",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (approval_matrix).",
+        },
+        {
+          "control_id": "AP-C3",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (policy).",
+        },
+        {
+          "control_id": "AP-C4",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (policy).",
+        },
+        {
+          "control_id": "AP-C5",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (risk_register).",
+        },
+        {
+          "control_id": "AP-C6",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (risk_register).",
+        },
+        {
+          "control_id": "AP-C7",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (risk_register).",
+        },
+        {
+          "control_id": "AP-C8",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (exception_log).",
+        },
+        {
+          "control_id": "AP-C9",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (policy).",
+        },
+        {
+          "control_id": "AP-C10",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (policy).",
+        },
+        {
+          "control_id": "AP-C11",
+          "outcome": "skipped",
+          "reason": "Not run: required evidence was not supplied (risk_register).",
+        },
+      ],
+      "failed": 0,
+      "passed": 0,
+      "skipped": 11,
+      "unable_to_run": 0,
+      "warned": 0,
+    },
+    "evidence_as_of": "<iso>",
+    "evidence_gaps": [
+      "No policy text supplied — governance/policy controls cannot be audited.",
+      "No risk register supplied — open/unowned/materialized risks cannot be audited.",
+      "No approval matrix or signature/sign-off evidence supplied — authorization controls cannot be audited.",
+      "Provide approval_matrix so deterministic AuditProof controls can run.",
+      "Provide policy so deterministic AuditProof controls can run.",
+      "Provide risk_register so deterministic AuditProof controls can run.",
+      "Provide exception_log so deterministic AuditProof controls can run.",
+    ],
+    "findings": [
+      {
+        "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: policy text absent",
+        "remediation_steps": null,
+        "rule": "needs_more_evidence:policy_present",
+        "severity": "warning",
+      },
+      {
+        "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: risk register absent",
+        "remediation_steps": null,
+        "rule": "needs_more_evidence:risk_register_present",
+        "severity": "warning",
+      },
+      {
+        "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: approval matrix / signature evidence absent",
+        "remediation_steps": null,
+        "rule": "needs_more_evidence:approval_matrix_present",
+        "severity": "warning",
+      },
+      {
+        "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+        "remediation_steps": null,
+        "rule": "needs_more_evidence:AP-C1",
+        "severity": "warning",
+      },
+    ],
+    "issue_codes": [
+      "needs_more_evidence:policy_present",
+      "needs_more_evidence:risk_register_present",
+      "needs_more_evidence:approval_matrix_present",
+      "needs_more_evidence:AP-C1",
+    ],
+    "issues_found": [
+      "NEEDS_MORE_EVIDENCE — needs_more_evidence: policy text absent",
+      "NEEDS_MORE_EVIDENCE — needs_more_evidence: risk register absent",
+      "NEEDS_MORE_EVIDENCE — needs_more_evidence: approval matrix / signature evidence absent",
+      "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+    ],
+    "proof_id": "proof_char_001",
+    "provenance_summary": {
+      "customer_submitted": 1,
+      "derived": 0,
+      "externally_verified": 0,
+      "human_approved": 0,
+      "independently_observed": 0,
+    },
+    "recommended_action": "human_review",
+    "results": [],
+    "risk_level": "medium",
+    "signing_status": "UNSIGNED",
+    "stale_after": "<iso>",
+    "status": "needs_review",
+    "verification_id": "run_char_001",
+    "verification_status": "needs_review",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        "audit_proof",
+        {
+          "event_type": "journal_entry.posted",
+          "payload": {
+            "amount": 125.5,
+            "currency": "USD",
+            "memo": "synthetic",
+          },
+          "payload_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "proof_event_id": "7a4c1f2e-9b3d-4e5f-8a6b-1c2d3e4f5a6b",
+          "subject_key": "books:je:SYN-0001",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "AUDIT_PROOF",
+      ],
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "proofService.createProof": [
+      [
+        "org_char_001",
+        "run_char_001",
+        "COMPLIANCE_SCAN",
+        "COMPLIANCE",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [
+              {
+                "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: policy text absent",
+                "rule": "needs_more_evidence:policy_present",
+                "severity": "warning",
+              },
+              {
+                "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: risk register absent",
+                "rule": "needs_more_evidence:risk_register_present",
+                "severity": "warning",
+              },
+              {
+                "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: approval matrix / signature evidence absent",
+                "rule": "needs_more_evidence:approval_matrix_present",
+                "severity": "warning",
+              },
+              {
+                "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+                "rule": "needs_more_evidence:AP-C1",
+                "severity": "warning",
+              },
+            ],
+            "proof_core_report": {
+              "confidence": 0,
+              "confidence_cap": null,
+              "confidence_cap_reason": null,
+              "controls": {
+                "failed": [],
+                "passed": [],
+                "skipped": [
+                  "AP-C1",
+                  "AP-C2",
+                  "AP-C3",
+                  "AP-C4",
+                  "AP-C5",
+                  "AP-C6",
+                  "AP-C7",
+                  "AP-C8",
+                  "AP-C9",
+                  "AP-C10",
+                  "AP-C11",
+                ],
+              },
+              "coverage": {
+                "controls_executed": 0,
+                "controls_expected": 11,
+                "details": [
+                  {
+                    "control_id": "AP-C1",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (approval_matrix).",
+                  },
+                  {
+                    "control_id": "AP-C2",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (approval_matrix).",
+                  },
+                  {
+                    "control_id": "AP-C3",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (policy).",
+                  },
+                  {
+                    "control_id": "AP-C4",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (policy).",
+                  },
+                  {
+                    "control_id": "AP-C5",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (risk_register).",
+                  },
+                  {
+                    "control_id": "AP-C6",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (risk_register).",
+                  },
+                  {
+                    "control_id": "AP-C7",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (risk_register).",
+                  },
+                  {
+                    "control_id": "AP-C8",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (exception_log).",
+                  },
+                  {
+                    "control_id": "AP-C9",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (policy).",
+                  },
+                  {
+                    "control_id": "AP-C10",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (policy).",
+                  },
+                  {
+                    "control_id": "AP-C11",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (risk_register).",
+                  },
+                ],
+                "failed": 0,
+                "passed": 0,
+                "skipped": 11,
+                "unable_to_run": 0,
+                "warned": 0,
+              },
+              "coverage_summary": {
+                "checked": 0,
+                "failed": 0,
+                "passed": 0,
+                "skipped": 11,
+                "total_controls": 11,
+              },
+              "evidence_as_of": "<iso>",
+              "evidence_fingerprint": "f99f3dbf505bd1ecaba462530b4c659cf3a6f4c3be411d988cdacbecf66df80b",
+              "evidence_max_age_days": 30,
+              "evidence_sufficiency_score": 0,
+              "export_urls": [],
+              "findings": [],
+              "missing_evidence": [
+                "approval_matrix",
+                "policy",
+                "risk_register",
+                "exception_log",
+              ],
+              "normalization_warnings": [],
+              "overall_status": "needs_review",
+              "product": "auditproof",
+              "proof_id": "proof_7319ac62",
+              "provenance_summary": {
+                "customer_submitted": 1,
+                "derived": 0,
+                "externally_verified": 0,
+                "human_approved": 0,
+                "independently_observed": 0,
+              },
+              "recommended_next_actions": [
+                "Provide approval_matrix to enable the skipped control(s) that require it.",
+                "Provide policy to enable the skipped control(s) that require it.",
+                "Provide risk_register to enable the skipped control(s) that require it.",
+                "Provide exception_log to enable the skipped control(s) that require it.",
+              ],
+              "stale_after": "<iso>",
+              "unknown_fields": [
+                "submission.json",
+              ],
+            },
+            "risk_level": "medium",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "audit_proof",
+            "submitted_output": {
+              "event_type": "journal_entry.posted",
+              "payload": {
+                "amount": 125.5,
+                "currency": "USD",
+                "memo": "synthetic",
+              },
+              "payload_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "proof_event_id": "7a4c1f2e-9b3d-4e5f-8a6b-1c2d3e4f5a6b",
+              "subject_key": "books:je:SYN-0001",
+            },
+            "task": "audit_proof",
+            "verification_status": "needs_review",
+          },
+        ],
+        "ESCALATED",
+        undefined,
+        {
+          "evidenceFingerprint": "f99f3dbf505bd1ecaba462530b4c659cf3a6f4c3be411d988cdacbecf66df80b",
+          "staleAfter": "<date>",
+        },
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "COMPLIANCE_SCAN",
+        "API_PUSH",
+        "Task: audit_proof",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "NEEDS_REVIEW",
+        {
+          "checksPerformed": [
+            "output_present",
+            "proof_core_auditproof",
+          ],
+          "confidence": 0,
+          "issuesFound": [
+            {
+              "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: policy text absent",
+              "rule": "needs_more_evidence:policy_present",
+              "severity": "warning",
+            },
+            {
+              "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: risk register absent",
+              "rule": "needs_more_evidence:risk_register_present",
+              "severity": "warning",
+            },
+            {
+              "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: approval matrix / signature evidence absent",
+              "rule": "needs_more_evidence:approval_matrix_present",
+              "severity": "warning",
+            },
+            {
+              "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+              "rule": "needs_more_evidence:AP-C1",
+              "severity": "warning",
+            },
+          ],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "MEDIUM",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok authenticated user without organizationId (user.id fallback) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        undefined,
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "apiid_char_noorg",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "apiid_char_noorg",
+        "VERIFY_API",
+      ],
+    ],
+    "proofService.createProof": [
+      [
+        "apiid_char_noorg",
+        "run_char_001",
+        "INVOICE_AUDIT",
+        "INVOICE",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "api_output",
+            "submitted_output": {
+              "summary": "All milestones met on schedule.",
+              "title": "Quarterly summary",
+            },
+            "task": null,
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "apiid_char_noorg",
+        "INVOICE_AUDIT",
+        "API_PUSH",
+        "API verification submitted via POST /api/verify",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "apiid_char_noorg",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "apiid_char_noorg",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok critical AI finding -> failed 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "conduit_proof_id": null,
+    "confidence": 0.8,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [
+      {
+        "message": "Unsupported claim.",
+        "remediation_steps": null,
+        "rule": "ai:unsupported_claim",
+        "severity": "critical",
+      },
+    ],
+    "issue_codes": [
+      "ai:unsupported_claim",
+    ],
+    "issues_found": [
+      "Unsupported claim.",
+    ],
+    "proof_id": "proof_char_001",
+    "recommended_action": "blocked",
+    "risk_level": "high",
+    "signing_status": "UNSIGNED",
+    "status": "failed",
+    "verification_id": "run_char_001",
+    "verification_status": "failed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        "document",
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "AUDIT_PROOF",
+      ],
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "proofService.createProof": [
+      [
+        "org_char_001",
+        "run_char_001",
+        "DOCUMENT_VERIFY",
+        "DOCUMENT",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [
+              {
+                "message": "Unsupported claim.",
+                "rule": "ai:unsupported_claim",
+                "severity": "critical",
+              },
+            ],
+            "proof_core_report": null,
+            "risk_level": "high",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "document",
+            "submitted_output": {
+              "summary": "All milestones met on schedule.",
+              "title": "Quarterly summary",
+            },
+            "task": "document",
+            "verification_status": "failed",
+          },
+        ],
+        "REJECTED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "DOCUMENT_VERIFY",
+        "API_PUSH",
+        "Task: document",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "FAILED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 80,
+          "issuesFound": [
+            {
+              "message": "Unsupported claim.",
+              "rule": "ai:unsupported_claim",
+              "severity": "critical",
+            },
+          ],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "HIGH",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok demo default source_type (anonymous) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "claim_token": "claim_char_001",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        undefined,
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "anonymous",
+          },
+        },
+      ],
+    ],
+    "prisma.verificationRun.update": [
+      [
+        {
+          "data": {
+            "claimToken": "claim_char_001",
+          },
+          "where": {
+            "id": "run_char_001",
+          },
+        },
+      ],
+    ],
+    "proofClaim.generateClaimToken": [
+      [],
+    ],
+    "proofService.createProof": [
+      [
+        "anonymous",
+        "run_char_001",
+        "INVOICE_AUDIT",
+        "INVOICE",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "api_output",
+            "submitted_output": {
+              "summary": "All milestones met on schedule.",
+              "title": "Quarterly summary",
+            },
+            "task": null,
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "anonymous",
+        "INVOICE_AUDIT",
+        "API_PUSH",
+        "API verification submitted via POST /api/verify",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "anonymous",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "anonymous",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 201,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok demo document task (anonymous) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "claim_token": "claim_char_001",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        "document",
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "anonymous",
+          },
+        },
+      ],
+    ],
+    "prisma.verificationRun.update": [
+      [
+        {
+          "data": {
+            "claimToken": "claim_char_001",
+          },
+          "where": {
+            "id": "run_char_001",
+          },
+        },
+      ],
+    ],
+    "proofClaim.generateClaimToken": [
+      [],
+    ],
+    "proofService.createProof": [
+      [
+        "anonymous",
+        "run_char_001",
+        "DOCUMENT_VERIFY",
+        "DOCUMENT",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "api_output",
+            "submitted_output": {
+              "summary": "All milestones met on schedule.",
+              "title": "Quarterly summary",
+            },
+            "task": "document",
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "anonymous",
+        "DOCUMENT_VERIFY",
+        "API_PUSH",
+        "Task: document",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "anonymous",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "anonymous",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 201,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok demo software_delivery document path (anonymous) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "checks_failed": 1,
+    "checks_passed": 7,
+    "checks_skipped": 2,
+    "checks_warning": 4,
+    "confidence": 0.4,
+    "controls": {
+      "coverage": {
+        "controls_executed": 8,
+        "controls_expected": 9,
+        "details": [
+          {
+            "control_id": "VR-C1",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C2",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C3",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C4",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C5",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C6",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C7",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (requirements_doc).",
+          },
+          {
+            "control_id": "VR-C8",
+            "outcome": "failed",
+            "reason": "No rollback plan or contingency procedure found in delivery or deployment evidence.",
+          },
+          {
+            "control_id": "VR-C9",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+        ],
+        "failed": 1,
+        "passed": 7,
+        "skipped": 1,
+        "unable_to_run": 0,
+        "warned": 0,
+      },
+      "coverage_summary": {
+        "checked": 8,
+        "failed": 1,
+        "passed": 7,
+        "skipped": 1,
+        "total_controls": 9,
+      },
+      "failed": [
+        "VR-C8",
+      ],
+      "passed": [
+        "VR-C1",
+        "VR-C2",
+        "VR-C3",
+        "VR-C4",
+        "VR-C5",
+        "VR-C6",
+        "VR-C9",
+      ],
+      "skipped": [
+        "VR-C7",
+      ],
+    },
+    "controls_skipped": [
+      {
+        "controlId": "staging_not_production",
+        "reason": "skipped_field_absent: no deployment target / environment evidence",
+      },
+      {
+        "controlId": "VR-C7",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+    ],
+    "escalated": false,
+    "escalation_reason": null,
+    "evidence_gaps": [
+      "No deployment target or environment evidence supplied — the staging-vs-production control could not run.",
+      "Provide requirements_doc so deterministic Agent Gate controls can run.",
+    ],
+    "findings": [
+      {
+        "evidenceRefs": [],
+        "message": "INSUFFICIENT_DELIVERY_EVIDENCE — delivery documents do not show enough requirement-level pass evidence to approve.",
+        "recommended_action": null,
+        "rule": "insufficient_delivery_evidence",
+        "severity": "warning",
+        "source": null,
+        "source_passage": null,
+      },
+      {
+        "evidenceRefs": [
+          {
+            "documentId": "3d620d61",
+            "documentType": "delivery_statement",
+            "field": "rollback_plan",
+            "filename": "submission.json",
+            "provenance": "customer_submitted",
+            "sourcePassage": "No rollback plan mentioned in delivery documents",
+          },
+        ],
+        "message": "VR-C8 — No rollback plan or contingency procedure found in delivery or deployment evidence.",
+        "recommended_action": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+        "rule": "proof_core:VR-C8",
+        "severity": "warning",
+        "source": "proof_core",
+        "source_passage": "No rollback plan mentioned in delivery documents",
+      },
+      {
+        "evidenceRefs": [],
+        "message": "NEEDS_MORE_EVIDENCE — skipped_field_absent: no deployment target / environment evidence",
+        "recommended_action": null,
+        "rule": "needs_more_evidence:staging_not_production",
+        "severity": "warning",
+        "source": null,
+        "source_passage": null,
+      },
+      {
+        "evidenceRefs": [],
+        "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+        "recommended_action": null,
+        "rule": "needs_more_evidence:VR-C7",
+        "severity": "warning",
+        "source": null,
+        "source_passage": null,
+      },
+    ],
+    "issues_found": [
+      {
+        "check_id": "insufficient_delivery_evidence",
+        "check_name": "insufficient_delivery_evidence",
+        "detail": "INSUFFICIENT_DELIVERY_EVIDENCE — delivery documents do not show enough requirement-level pass evidence to approve.",
+        "evidenceRefs": [],
+        "source_passage": null,
+        "status": "WARNING",
+      },
+      {
+        "check_id": "proof_core:VR-C8",
+        "check_name": "proof_core:VR-C8",
+        "detail": "VR-C8 — No rollback plan or contingency procedure found in delivery or deployment evidence.",
+        "evidenceRefs": [
+          {
+            "documentId": "3d620d61",
+            "documentType": "delivery_statement",
+            "field": "rollback_plan",
+            "filename": "submission.json",
+            "provenance": "customer_submitted",
+            "sourcePassage": "No rollback plan mentioned in delivery documents",
+          },
+        ],
+        "source_passage": "No rollback plan mentioned in delivery documents",
+        "status": "WARNING",
+      },
+      {
+        "check_id": "needs_more_evidence:staging_not_production",
+        "check_name": "needs_more_evidence:staging_not_production",
+        "detail": "NEEDS_MORE_EVIDENCE — skipped_field_absent: no deployment target / environment evidence",
+        "evidenceRefs": [],
+        "source_passage": null,
+        "status": "WARNING",
+      },
+      {
+        "check_id": "needs_more_evidence:VR-C7",
+        "check_name": "needs_more_evidence:VR-C7",
+        "detail": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+        "evidenceRefs": [],
+        "source_passage": null,
+        "status": "WARNING",
+      },
+    ],
+    "job_type": "DOCUMENT_DELIVERY",
+    "proof_id": "proof_char_001",
+    "recommended_action": "human_review",
+    "results": [
+      {
+        "controlId": "VR-C8",
+        "evidenceRefs": [
+          {
+            "documentId": "3d620d61",
+            "documentType": "delivery_statement",
+            "field": "rollback_plan",
+            "filename": "submission.json",
+            "provenance": "customer_submitted",
+            "sourcePassage": "No rollback plan mentioned in delivery documents",
+          },
+        ],
+        "id": "ctrl_VR-C8",
+        "message": "No rollback plan or contingency procedure found in delivery or deployment evidence.",
+        "recommendedAction": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+        "severity": "medium",
+        "status": "failed",
+      },
+    ],
+    "risk_level": "high",
+    "signing_status": "UNSIGNED",
+    "status": "needs_review",
+    "summary": "4 finding(s) detected in delivery documents (delivery_statement): insufficient_delivery_evidence, proof_core:VR-C8, needs_more_evidence:staging_not_production, needs_more_evidence:VR-C7.",
+    "tier_run": "DOCUMENT",
+    "verification_status": "needs_review",
+  },
+  "calls": {
+    "proofService.createProof": [
+      [
+        "anonymous",
+        "run_char_001",
+        "DOCUMENT_VERIFY",
+        "DOCUMENT",
+        "4 finding(s) detected in delivery documents (delivery_statement): insufficient_delivery_evidence, proof_core:VR-C8, needs_more_evidence:staging_not_production, needs_more_evidence:VR-C7.",
+        [
+          {
+            "checked_at": "<iso>",
+            "fields_reviewed": [
+              "delivery_statement",
+            ],
+            "issues_found": [
+              {
+                "message": "INSUFFICIENT_DELIVERY_EVIDENCE — delivery documents do not show enough requirement-level pass evidence to approve.",
+                "rule": "insufficient_delivery_evidence",
+                "severity": "warning",
+              },
+              {
+                "evidenceRefs": [
+                  {
+                    "documentId": "3d620d61",
+                    "documentType": "delivery_statement",
+                    "field": "rollback_plan",
+                    "filename": "submission.json",
+                    "provenance": "customer_submitted",
+                    "sourcePassage": "No rollback plan mentioned in delivery documents",
+                  },
+                ],
+                "message": "VR-C8 — No rollback plan or contingency procedure found in delivery or deployment evidence.",
+                "recommended_action": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+                "rule": "proof_core:VR-C8",
+                "severity": "warning",
+                "source_passage": "No rollback plan mentioned in delivery documents",
+              },
+              {
+                "message": "NEEDS_MORE_EVIDENCE — skipped_field_absent: no deployment target / environment evidence",
+                "rule": "needs_more_evidence:staging_not_production",
+                "severity": "warning",
+              },
+              {
+                "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+                "rule": "needs_more_evidence:VR-C7",
+                "severity": "warning",
+              },
+            ],
+            "proof_core_report": {
+              "confidence": 0.8444,
+              "confidence_cap": null,
+              "confidence_cap_reason": null,
+              "controls": {
+                "failed": [
+                  "VR-C8",
+                ],
+                "passed": [
+                  "VR-C1",
+                  "VR-C2",
+                  "VR-C3",
+                  "VR-C4",
+                  "VR-C5",
+                  "VR-C6",
+                  "VR-C9",
+                ],
+                "skipped": [
+                  "VR-C7",
+                ],
+              },
+              "coverage": {
+                "controls_executed": 8,
+                "controls_expected": 9,
+                "details": [
+                  {
+                    "control_id": "VR-C1",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C2",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C3",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C4",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C5",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C6",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C7",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (requirements_doc).",
+                  },
+                  {
+                    "control_id": "VR-C8",
+                    "outcome": "failed",
+                    "reason": "No rollback plan or contingency procedure found in delivery or deployment evidence.",
+                  },
+                  {
+                    "control_id": "VR-C9",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                ],
+                "failed": 1,
+                "passed": 7,
+                "skipped": 1,
+                "unable_to_run": 0,
+                "warned": 0,
+              },
+              "coverage_summary": {
+                "checked": 8,
+                "failed": 1,
+                "passed": 7,
+                "skipped": 1,
+                "total_controls": 9,
+              },
+              "evidence_as_of": "<iso>",
+              "evidence_fingerprint": "3632df3d110fe6a30940103b845a34dd5a2fadb24dbd7f23c7d17964a9e87df9",
+              "evidence_max_age_days": 30,
+              "evidence_sufficiency_score": 0.8889,
+              "export_urls": [],
+              "findings": [
+                {
+                  "controlId": "VR-C8",
+                  "evidenceRefs": [
+                    {
+                      "documentId": "3d620d61",
+                      "documentType": "delivery_statement",
+                      "field": "rollback_plan",
+                      "filename": "submission.json",
+                      "provenance": "customer_submitted",
+                      "sourcePassage": "No rollback plan mentioned in delivery documents",
+                    },
+                  ],
+                  "id": "ctrl_VR-C8",
+                  "message": "No rollback plan or contingency procedure found in delivery or deployment evidence.",
+                  "recommendedAction": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+                  "severity": "medium",
+                  "status": "failed",
+                },
+              ],
+              "missing_evidence": [
+                "requirements_doc",
+              ],
+              "normalization_warnings": [],
+              "overall_status": "needs_review",
+              "product": "verifyapi",
+              "proof_id": "proof_3d620d61-6319abc3",
+              "provenance_summary": {
+                "customer_submitted": 2,
+                "derived": 0,
+                "externally_verified": 0,
+                "human_approved": 0,
+                "independently_observed": 0,
+              },
+              "recommended_next_actions": [
+                "Provide requirements_doc to enable the skipped control(s) that require it.",
+                "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+              ],
+              "stale_after": "<iso>",
+              "unknown_fields": [],
+            },
+            "risk_level": "high",
+            "source": "software_delivery_document",
+            "source_type": "software_delivery",
+            "submitted_output": {
+              "delivery_statement": "Release delivered.",
+            },
+            "verification_status": "needs_review",
+          },
+        ],
+        "ESCALATED",
+        undefined,
+        {
+          "evidenceFingerprint": "3632df3d110fe6a30940103b845a34dd5a2fadb24dbd7f23c7d17964a9e87df9",
+          "staleAfter": "<date>",
+        },
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "anonymous",
+        "DOCUMENT_VERIFY",
+        "API_PUSH",
+        "software_delivery document: delivery_statement",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "anonymous",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "anonymous",
+        "NEEDS_REVIEW",
+        {
+          "checksPerformed": [
+            "software_delivery_document",
+            "proof_core_verifyapi",
+          ],
+          "confidence": 40,
+          "issuesFound": [
+            {
+              "message": "INSUFFICIENT_DELIVERY_EVIDENCE — delivery documents do not show enough requirement-level pass evidence to approve.",
+              "rule": "insufficient_delivery_evidence",
+              "severity": "warning",
+            },
+            {
+              "evidenceRefs": [
+                {
+                  "documentId": "3d620d61",
+                  "documentType": "delivery_statement",
+                  "field": "rollback_plan",
+                  "filename": "submission.json",
+                  "provenance": "customer_submitted",
+                  "sourcePassage": "No rollback plan mentioned in delivery documents",
+                },
+              ],
+              "message": "VR-C8 — No rollback plan or contingency procedure found in delivery or deployment evidence.",
+              "recommended_action": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+              "rule": "proof_core:VR-C8",
+              "severity": "warning",
+              "source_passage": "No rollback plan mentioned in delivery documents",
+            },
+            {
+              "message": "NEEDS_MORE_EVIDENCE — skipped_field_absent: no deployment target / environment evidence",
+              "rule": "needs_more_evidence:staging_not_production",
+              "severity": "warning",
+            },
+            {
+              "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+              "rule": "needs_more_evidence:VR-C7",
+              "severity": "warning",
+            },
+          ],
+          "outputSummary": "4 finding(s) detected in delivery documents (delivery_statement): insufficient_delivery_evidence, proof_core:VR-C8, needs_more_evidence:staging_not_production, needs_more_evidence:VR-C7.",
+          "riskLevel": "HIGH",
+        },
+      ],
+    ],
+  },
+  "status": 201,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok document (org) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        "document",
+        {
+          "summary": "All milestones met on schedule.",
+          "title": "Quarterly summary",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "AUDIT_PROOF",
+      ],
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "proofService.createProof": [
+      [
+        "org_char_001",
+        "run_char_001",
+        "DOCUMENT_VERIFY",
+        "DOCUMENT",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "document",
+            "submitted_output": {
+              "summary": "All milestones met on schedule.",
+              "title": "Quarterly summary",
+            },
+            "task": "document",
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "DOCUMENT_VERIFY",
+        "API_PUSH",
+        "Task: document",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok invoice_extraction (org) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        "invoice_extraction",
+        {
+          "amount_total": 1000,
+          "due_date": "2026-08-01",
+          "invoice_number": "INV-SYN-1001",
+          "vendor_name": "Synthetic Vendor",
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "INVOICE_PROOF",
+      ],
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "proofService.createProof": [
+      [
+        "org_char_001",
+        "run_char_001",
+        "INVOICE_AUDIT",
+        "INVOICE",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "document",
+            "submitted_output": {
+              "amount_total": 1000,
+              "due_date": "2026-08-01",
+              "invoice_number": "INV-SYN-1001",
+              "vendor_name": "Synthetic Vendor",
+            },
+            "task": "invoice_extraction",
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "INVOICE_AUDIT",
+        "API_PUSH",
+        "Task: invoice_extraction",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok software_delivery document path (org) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "checks_failed": 1,
+    "checks_passed": 7,
+    "checks_skipped": 1,
+    "checks_warning": 3,
+    "confidence": 0.84,
+    "controls": {
+      "coverage": {
+        "controls_executed": 8,
+        "controls_expected": 9,
+        "details": [
+          {
+            "control_id": "VR-C1",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C2",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C3",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C4",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C5",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C6",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+          {
+            "control_id": "VR-C7",
+            "outcome": "skipped",
+            "reason": "Not run: required evidence was not supplied (requirements_doc).",
+          },
+          {
+            "control_id": "VR-C8",
+            "outcome": "failed",
+            "reason": "No rollback plan or contingency procedure found in delivery or deployment evidence.",
+          },
+          {
+            "control_id": "VR-C9",
+            "outcome": "passed",
+            "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+          },
+        ],
+        "failed": 1,
+        "passed": 7,
+        "skipped": 1,
+        "unable_to_run": 0,
+        "warned": 0,
+      },
+      "coverage_summary": {
+        "checked": 8,
+        "failed": 1,
+        "passed": 7,
+        "skipped": 1,
+        "total_controls": 9,
+      },
+      "failed": [
+        "VR-C8",
+      ],
+      "passed": [
+        "VR-C1",
+        "VR-C2",
+        "VR-C3",
+        "VR-C4",
+        "VR-C5",
+        "VR-C6",
+        "VR-C9",
+      ],
+      "skipped": [
+        "VR-C7",
+      ],
+    },
+    "controls_skipped": [
+      {
+        "controlId": "VR-C7",
+        "reason": "needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+      },
+    ],
+    "escalated": false,
+    "escalation_reason": null,
+    "evidence_gaps": [
+      "Provide requirements_doc so deterministic Agent Gate controls can run.",
+    ],
+    "findings": [
+      {
+        "evidenceRefs": [],
+        "message": "INSUFFICIENT_DELIVERY_EVIDENCE — delivery documents do not show enough requirement-level pass evidence to approve.",
+        "recommended_action": null,
+        "rule": "insufficient_delivery_evidence",
+        "severity": "warning",
+        "source": null,
+        "source_passage": null,
+      },
+      {
+        "evidenceRefs": [
+          {
+            "documentId": "ea4bdf5d",
+            "documentType": "deployment_evidence",
+            "field": "rollback_plan",
+            "filename": "submission_submission_release_notes.txt",
+            "provenance": "customer_submitted",
+            "sourcePassage": "No rollback plan mentioned in delivery documents",
+          },
+        ],
+        "message": "VR-C8 — No rollback plan or contingency procedure found in delivery or deployment evidence.",
+        "recommended_action": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+        "rule": "proof_core:VR-C8",
+        "severity": "warning",
+        "source": "proof_core",
+        "source_passage": "No rollback plan mentioned in delivery documents",
+      },
+      {
+        "evidenceRefs": [],
+        "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+        "recommended_action": null,
+        "rule": "needs_more_evidence:VR-C7",
+        "severity": "warning",
+        "source": null,
+        "source_passage": null,
+      },
+    ],
+    "issues_found": [
+      {
+        "check_id": "insufficient_delivery_evidence",
+        "check_name": "insufficient_delivery_evidence",
+        "detail": "INSUFFICIENT_DELIVERY_EVIDENCE — delivery documents do not show enough requirement-level pass evidence to approve.",
+        "evidenceRefs": [],
+        "source_passage": null,
+        "status": "WARNING",
+      },
+      {
+        "check_id": "proof_core:VR-C8",
+        "check_name": "proof_core:VR-C8",
+        "detail": "VR-C8 — No rollback plan or contingency procedure found in delivery or deployment evidence.",
+        "evidenceRefs": [
+          {
+            "documentId": "ea4bdf5d",
+            "documentType": "deployment_evidence",
+            "field": "rollback_plan",
+            "filename": "submission_submission_release_notes.txt",
+            "provenance": "customer_submitted",
+            "sourcePassage": "No rollback plan mentioned in delivery documents",
+          },
+        ],
+        "source_passage": "No rollback plan mentioned in delivery documents",
+        "status": "WARNING",
+      },
+      {
+        "check_id": "needs_more_evidence:VR-C7",
+        "check_name": "needs_more_evidence:VR-C7",
+        "detail": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+        "evidenceRefs": [],
+        "source_passage": null,
+        "status": "WARNING",
+      },
+    ],
+    "job_type": "DOCUMENT_DELIVERY",
+    "proof_id": "proof_char_001",
+    "recommended_action": "human_review",
+    "results": [
+      {
+        "controlId": "VR-C8",
+        "evidenceRefs": [
+          {
+            "documentId": "ea4bdf5d",
+            "documentType": "deployment_evidence",
+            "field": "rollback_plan",
+            "filename": "submission_submission_release_notes.txt",
+            "provenance": "customer_submitted",
+            "sourcePassage": "No rollback plan mentioned in delivery documents",
+          },
+        ],
+        "id": "ctrl_VR-C8",
+        "message": "No rollback plan or contingency procedure found in delivery or deployment evidence.",
+        "recommendedAction": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+        "severity": "medium",
+        "status": "failed",
+      },
+    ],
+    "risk_level": "high",
+    "signing_status": "UNSIGNED",
+    "status": "needs_review",
+    "summary": "3 finding(s) detected in delivery documents (delivery_statement, release_notes): insufficient_delivery_evidence, proof_core:VR-C8, needs_more_evidence:VR-C7.",
+    "tier_run": "DOCUMENT",
+    "verification_status": "needs_review",
+  },
+  "calls": {
+    "proofService.createProof": [
+      [
+        "org_char_001",
+        "run_char_001",
+        "DOCUMENT_VERIFY",
+        "DOCUMENT",
+        "3 finding(s) detected in delivery documents (delivery_statement, release_notes): insufficient_delivery_evidence, proof_core:VR-C8, needs_more_evidence:VR-C7.",
+        [
+          {
+            "checked_at": "<iso>",
+            "fields_reviewed": [
+              "delivery_statement",
+              "release_notes",
+            ],
+            "issues_found": [
+              {
+                "message": "INSUFFICIENT_DELIVERY_EVIDENCE — delivery documents do not show enough requirement-level pass evidence to approve.",
+                "rule": "insufficient_delivery_evidence",
+                "severity": "warning",
+              },
+              {
+                "evidenceRefs": [
+                  {
+                    "documentId": "ea4bdf5d",
+                    "documentType": "deployment_evidence",
+                    "field": "rollback_plan",
+                    "filename": "submission_submission_release_notes.txt",
+                    "provenance": "customer_submitted",
+                    "sourcePassage": "No rollback plan mentioned in delivery documents",
+                  },
+                ],
+                "message": "VR-C8 — No rollback plan or contingency procedure found in delivery or deployment evidence.",
+                "recommended_action": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+                "rule": "proof_core:VR-C8",
+                "severity": "warning",
+                "source_passage": "No rollback plan mentioned in delivery documents",
+              },
+              {
+                "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+                "rule": "needs_more_evidence:VR-C7",
+                "severity": "warning",
+              },
+            ],
+            "proof_core_report": {
+              "confidence": 0.8444,
+              "confidence_cap": null,
+              "confidence_cap_reason": null,
+              "controls": {
+                "failed": [
+                  "VR-C8",
+                ],
+                "passed": [
+                  "VR-C1",
+                  "VR-C2",
+                  "VR-C3",
+                  "VR-C4",
+                  "VR-C5",
+                  "VR-C6",
+                  "VR-C9",
+                ],
+                "skipped": [
+                  "VR-C7",
+                ],
+              },
+              "coverage": {
+                "controls_executed": 8,
+                "controls_expected": 9,
+                "details": [
+                  {
+                    "control_id": "VR-C1",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C2",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C3",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C4",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C5",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C6",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                  {
+                    "control_id": "VR-C7",
+                    "outcome": "skipped",
+                    "reason": "Not run: required evidence was not supplied (requirements_doc).",
+                  },
+                  {
+                    "control_id": "VR-C8",
+                    "outcome": "failed",
+                    "reason": "No rollback plan or contingency procedure found in delivery or deployment evidence.",
+                  },
+                  {
+                    "control_id": "VR-C9",
+                    "outcome": "passed",
+                    "reason": "Passed with 0 cited evidence reference(s), all customer-submitted.",
+                  },
+                ],
+                "failed": 1,
+                "passed": 7,
+                "skipped": 1,
+                "unable_to_run": 0,
+                "warned": 0,
+              },
+              "coverage_summary": {
+                "checked": 8,
+                "failed": 1,
+                "passed": 7,
+                "skipped": 1,
+                "total_controls": 9,
+              },
+              "evidence_as_of": "<iso>",
+              "evidence_fingerprint": "6895be9414672678b997f795de85263041edf27e5b7f970040e10d8e7cabd48d",
+              "evidence_max_age_days": 30,
+              "evidence_sufficiency_score": 0.8889,
+              "export_urls": [],
+              "findings": [
+                {
+                  "controlId": "VR-C8",
+                  "evidenceRefs": [
+                    {
+                      "documentId": "ea4bdf5d",
+                      "documentType": "deployment_evidence",
+                      "field": "rollback_plan",
+                      "filename": "submission_submission_release_notes.txt",
+                      "provenance": "customer_submitted",
+                      "sourcePassage": "No rollback plan mentioned in delivery documents",
+                    },
+                  ],
+                  "id": "ctrl_VR-C8",
+                  "message": "No rollback plan or contingency procedure found in delivery or deployment evidence.",
+                  "recommendedAction": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+                  "severity": "medium",
+                  "status": "failed",
+                },
+              ],
+              "missing_evidence": [
+                "requirements_doc",
+              ],
+              "normalization_warnings": [],
+              "overall_status": "needs_review",
+              "product": "verifyapi",
+              "proof_id": "proof_cad93973-ea4bdf5d-fea832e0",
+              "provenance_summary": {
+                "customer_submitted": 3,
+                "derived": 0,
+                "externally_verified": 0,
+                "human_approved": 0,
+                "independently_observed": 0,
+              },
+              "recommended_next_actions": [
+                "Provide requirements_doc to enable the skipped control(s) that require it.",
+                "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+              ],
+              "stale_after": "<iso>",
+              "unknown_fields": [],
+            },
+            "risk_level": "high",
+            "source": "software_delivery_document",
+            "source_type": "software_delivery",
+            "submitted_output": {
+              "delivery_statement": "Release 2.3.0 delivered to production.",
+              "release_notes": "Adds sync.",
+            },
+            "verification_status": "needs_review",
+          },
+        ],
+        "ESCALATED",
+        undefined,
+        {
+          "evidenceFingerprint": "6895be9414672678b997f795de85263041edf27e5b7f970040e10d8e7cabd48d",
+          "staleAfter": "<date>",
+        },
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "DOCUMENT_VERIFY",
+        "API_PUSH",
+        "software_delivery document: delivery_statement, release_notes",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "NEEDS_REVIEW",
+        {
+          "checksPerformed": [
+            "software_delivery_document",
+            "proof_core_verifyapi",
+          ],
+          "confidence": 84,
+          "issuesFound": [
+            {
+              "message": "INSUFFICIENT_DELIVERY_EVIDENCE — delivery documents do not show enough requirement-level pass evidence to approve.",
+              "rule": "insufficient_delivery_evidence",
+              "severity": "warning",
+            },
+            {
+              "evidenceRefs": [
+                {
+                  "documentId": "ea4bdf5d",
+                  "documentType": "deployment_evidence",
+                  "field": "rollback_plan",
+                  "filename": "submission_submission_release_notes.txt",
+                  "provenance": "customer_submitted",
+                  "sourcePassage": "No rollback plan mentioned in delivery documents",
+                },
+              ],
+              "message": "VR-C8 — No rollback plan or contingency procedure found in delivery or deployment evidence.",
+              "recommended_action": "Request a rollback plan documenting reversion steps, tested in a lower environment, before production sign-off.",
+              "rule": "proof_core:VR-C8",
+              "severity": "warning",
+              "source_passage": "No rollback plan mentioned in delivery documents",
+            },
+            {
+              "message": "NEEDS_MORE_EVIDENCE — needs_more_evidence: deterministic proof control skipped because required evidence was absent",
+              "rule": "needs_more_evidence:VR-C7",
+              "severity": "warning",
+            },
+          ],
+          "outputSummary": "3 finding(s) detected in delivery documents (delivery_statement, release_notes): insufficient_delivery_evidence, proof_core:VR-C8, needs_more_evidence:VR-C7.",
+          "riskLevel": "HIGH",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > ok workflow_event (org) 1`] = `
+{
+  "body": {
+    "chain_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "conduit_proof_id": null,
+    "confidence": 0.95,
+    "controls_skipped": [],
+    "evidence_gaps": [],
+    "findings": [],
+    "issue_codes": [],
+    "issues_found": [],
+    "proof_id": "proof_char_001",
+    "recommended_action": "approved",
+    "risk_level": "low",
+    "signing_status": "UNSIGNED",
+    "status": "passed",
+    "verification_id": "run_char_001",
+    "verification_status": "passed",
+  },
+  "calls": {
+    "aiAnalysis.analyze": [
+      [
+        undefined,
+        {
+          "event": "invoice.approved",
+          "step": 3,
+        },
+      ],
+    ],
+    "prisma.verificationRun.count": [
+      [
+        {
+          "where": {
+            "createdAt": {
+              "gte": "<date>",
+            },
+            "orgId": "org_char_001",
+          },
+        },
+      ],
+    ],
+    "proofBilling.resolveProofQuota": [
+      [
+        "org_char_001",
+        "VERIFY_API",
+      ],
+    ],
+    "proofService.createProof": [
+      [
+        "org_char_001",
+        "run_char_001",
+        "INVOICE_AUDIT",
+        "INVOICE",
+        "characterization summary",
+        [
+          {
+            "checked_at": "<iso>",
+            "issues_found": [],
+            "proof_core_report": null,
+            "risk_level": "low",
+            "rules_requested": [],
+            "source": "api_verify_submission",
+            "source_type": "workflow_event",
+            "submitted_output": {
+              "event": "invoice.approved",
+              "step": 3,
+            },
+            "task": null,
+            "verification_status": "passed",
+          },
+        ],
+        "APPROVED",
+        undefined,
+        {},
+      ],
+    ],
+    "verificationService.queueVerification": [
+      [
+        "org_char_001",
+        "INVOICE_AUDIT",
+        "API_PUSH",
+        "API verification submitted via POST /api/verify",
+      ],
+    ],
+    "verificationService.updateVerificationStatus": [
+      [
+        "run_char_001",
+        "org_char_001",
+        "PROCESSING",
+      ],
+      [
+        "run_char_001",
+        "org_char_001",
+        "PASSED",
+        {
+          "checksPerformed": [
+            "output_present",
+          ],
+          "confidence": 95,
+          "issuesFound": [],
+          "outputSummary": "deterministic stub summary",
+          "riskLevel": "LOW",
+        },
+      ],
+    ],
+  },
+  "status": 200,
+}
+`;
+
+exports[`C4 characterization: POST /api/verify and /api/verify/demo (debccf60 behaviour) > verify: no credential is 401 1`] = `
+{
+  "body": {
+    "error": "Unauthorized",
+    "message": "Valid Chain Verify API key required",
+    "statusCode": 401,
+  },
+  "calls": {},
+  "status": 401,
+}
+`;

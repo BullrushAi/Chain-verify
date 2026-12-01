@@ -11,6 +11,7 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  Injectable,
   NotFoundException,
   Param,
   Patch,
@@ -33,6 +34,7 @@ import {
 } from '@chain-verify/proof-core';
 import { isDuplicateEligible } from '@chain-verify/proof-core/duplicate-guard.js';
 import type { Prisma } from '@prisma/client';
+import { directClientIp, ipLimitKey } from '../../common/client-ip.js';
 import {
   ProofFinalDecision,
   ProofProduct,
@@ -182,43 +184,16 @@ function getDemoRedis(): DemoRedisClient | null {
   }
 }
 
-// Normalize an IP so the same client never gets bucketed under two keys
-// (HKO HK-3). Strips IPv6 zone identifier (`fe80::1%eth0` → `fe80::1`) and
-// the IPv4-in-IPv6 mapping prefix (`::ffff:127.0.0.1` → `127.0.0.1`).
-function normalizeIp(raw: string): string {
-  let ip = raw.trim();
-  if (!ip) return 'unknown';
-  // Strip surrounding brackets from "[::1]:65432"-style entries.
-  if (ip.startsWith('[')) ip = ip.slice(1);
-  const closeBracket = ip.indexOf(']');
-  if (closeBracket !== -1) ip = ip.slice(0, closeBracket);
-  // Drop port suffix on plain IPv4 (e.g. "1.2.3.4:5678"). IPv6 addresses
-  // contain colons, so only treat a single trailing :port as a port.
-  if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d+$/.test(ip)) {
-    ip = ip.split(':')[0];
-  }
-  // Strip IPv6 zone identifier.
-  const zone = ip.indexOf('%');
-  if (zone !== -1) ip = ip.slice(0, zone);
-  // Unwrap IPv4-mapped IPv6 ("::ffff:1.2.3.4").
-  const v4Mapped = ip.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i);
-  if (v4Mapped) ip = v4Mapped[1];
-  // Lowercase IPv6 for consistent hashing.
-  if (ip.includes(':')) ip = ip.toLowerCase();
-  return ip || 'unknown';
-}
-
+/**
+ * Client IP for the per-IP demo quota (H-M2, Kraken CYCLE-01-RULING-CV-HM2-XFF):
+ * the edge-overwritten True-Client-IP, else the socket peer (common/client-ip.ts
+ * directClientIp). Never an X-Forwarded-For entry, never `req.ip`. Normalized per X5.
+ */
 function clientIpFromRequest(req: Request | undefined | null): string {
   if (!req) return 'unknown';
-  const fwd = req.headers?.['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length > 0) {
-    // x-forwarded-for can be "client, proxy1, proxy2" — first entry is the client.
-    return normalizeIp(fwd.split(',')[0]);
-  }
-  if (Array.isArray(fwd) && fwd.length > 0) {
-    return normalizeIp(String(fwd[0]).split(',')[0]);
-  }
-  return normalizeIp(req.ip ?? 'unknown');
+  // No signed web-relay path here (Kraken AM2-M2): /verify/demo is called from the
+  // browser, so the edge's client address is already the visitor. IPv6 keyed by /64 (AM2-L2).
+  return ipLimitKey(directClientIp(req));
 }
 
 // Synchronous in-process Map accessors used as a fallback (and in tests).
@@ -2255,7 +2230,7 @@ function mapSourceType(raw: string | undefined): ProofSourceType {
 // same findings returned in the response body) — never the raw document/output
 // body — but a finding message could quote submitted text, so the composed log
 // line is scrubbed before it is written. (cbv-vlog1)
-function redactVerifyLogText(line: string): string {
+export function redactVerifyLogText(line: string): string {
   return line
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email-redacted]')
     .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, '[api-key-redacted]');
@@ -2361,7 +2336,8 @@ export function invoiceProofDashboardFields(riskLevel: string, issuesFound: unkn
 @Controller()
 @UseGuards(VerifyApiAuthGuard)
 export class VerifyApiController {
-  private readonly logger = new Logger(VerifyApiController.name);
+  private readonly logger: Logger;
+  private readonly runner: VerifyRunnerService;
 
   constructor(
     private readonly verificationService: VerificationService,
@@ -2373,41 +2349,18 @@ export class VerifyApiController {
     private readonly aiAnalysis: AiAnalysisService,
     private readonly softwareDelivery: SoftwareDeliveryService,
     private readonly verifyApiUsage: VerifyApiUsageService,
-  ) {}
-
-  // Verify-result logging (cbv-vlog1): ONE structured, greppable line per
-  // verification run, emitted for EVERY 200 answer — passed / needs_review /
-  // failed (and 'blocked' for a critical bank-account change) — on the main
-  // path, the audit_proof degraded path, and both software_delivery paths.
-  // The 503 LLM-unavailable path keeps its own error log and never calls
-  // this, so a fail-closed run is logged exactly once, as an error.
-  // PII-safe: only the run id, task, status, risk, confidence, issue count
-  // and the findings (rule/severity/message — the same findings returned in
-  // the response body) are logged. Never the raw document/output body, and
-  // the composed line is scrubbed for emails / key-like tokens first.
-  private logVerifyResult(
-    runId: string,
-    task: string,
-    status: string,
-    risk: string,
-    confidence: number,
-    issues: Array<{
-      rule?: string | null;
-      severity?: string | null;
-      message?: string | null;
-    }>,
-  ): void {
-    const findings =
-      issues.length === 0
-        ? 'none'
-        : issues
-            .map((i) => `[${i.rule ?? 'unknown'}|${i.severity ?? 'unknown'}] ${i.message ?? ''}`)
-            .join('; ');
-    this.logger.log(
-      redactVerifyLogText(
-        `Verification run ${runId} task=${task} status=${status} risk=${risk} confidence=${confidence} issues=${issues.length} findings=${findings}`,
-      ),
+  ) {
+    this.runner = new VerifyRunnerService(
+      verificationService,
+      proofService,
+      prisma,
+      proofBilling,
+      proofClaim,
+      aiAnalysis,
+      softwareDelivery,
+      verifyApiUsage,
     );
+    this.logger = this.runner.logger;
   }
 
   // ---------------------------------------------------------------------------
@@ -2431,7 +2384,7 @@ export class VerifyApiController {
     },
     @CurrentUser() user: AuthenticatedUser | null | undefined,
   ) {
-    return this.runVerification(body, user);
+    return this.runner.runVerification(body, user);
   }
 
   // ---------------------------------------------------------------------------
@@ -2476,7 +2429,7 @@ export class VerifyApiController {
       ...body,
       source_type: body?.source_type ?? 'api_output',
     };
-    return this.runVerification(normalizedBody, null);
+    return this.runner.runVerification(normalizedBody, null);
   }
 
   // ---------------------------------------------------------------------------
@@ -2671,7 +2624,998 @@ export class VerifyApiController {
     return { ok: true, id: updated.id, status: updated.status };
   }
 
-  private async runVerification(
+  // ---------------------------------------------------------------------------
+  // GET /api/verify/:id
+  // Fetch a saved VerificationRun by id.
+  // ---------------------------------------------------------------------------
+
+  @Get('verify/:id')
+  @Public()
+  @ApiOperation({ summary: 'Fetch a verification run by ID' })
+  async getVerify(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser | null | undefined,
+  ) {
+    const orgId = await this.runner.resolveOrgForUser(user);
+    const run = await this.verificationService.getVerificationRun(orgId, id);
+
+    return {
+      verification_id: run.id,
+      org_id: run.orgId,
+      product: run.product,
+      source_type: run.sourceType,
+      verification_status: statusToApi(run.status as ProofRunStatus),
+      risk_level: run.riskLevel.toLowerCase(),
+      confidence:
+        run.confidence !== null && run.confidence !== undefined
+          ? normaliseConfidence(run.confidence)
+          : null,
+      input_summary: run.inputSummary,
+      output_summary: run.outputSummary ?? null,
+      issues_found: Array.isArray(run.issuesFound) ? run.issuesFound : [],
+      checks_performed: Array.isArray(run.checksPerformed) ? run.checksPerformed : [],
+      created_at: run.createdAt,
+      updated_at: run.updatedAt,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/proof
+  // List proof records for the caller. Anonymous callers see recent sandbox
+  // records only; authenticated callers are scoped to their organization.
+  // MUST be declared before GET /api/proof/:id to avoid route shadowing.
+  // ---------------------------------------------------------------------------
+
+  @Get('proof')
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 60 } })
+  @ApiOperation({ summary: 'List proof records for the caller or public sandbox' })
+  async listProofRecords(
+    @CurrentUser() user: AuthenticatedUser | null | undefined,
+    @Query('product') product?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    const parsedProduct = parseOptionalProofProduct(product);
+    const parsedLimit = parseListNumber(limit, 20, 1, 50);
+    const parsedOffset = parseListNumber(offset, 0, 0, 10_000);
+
+    if (!user) {
+      return this.proofService.listAnonymousProofSummaries({
+        product: parsedProduct,
+        limit: parsedLimit,
+        offset: parsedOffset,
+      });
+    }
+
+    const orgId = await this.runner.resolveOrgForUser(user);
+    const result = await this.proofService.listProofs(
+      orgId,
+      parsedProduct,
+      undefined,
+      undefined,
+      parsedLimit,
+      parsedOffset,
+    );
+
+    return {
+      data: result.proofs.map((proof) => ({
+        id: proof.id,
+        proof_id: proof.id,
+        verificationRunId: proof.verificationRunId,
+        verification_id: proof.verificationRunId,
+        product: proof.product,
+        subject: proof.subject,
+        summary: proof.summary,
+        finalDecision: proof.finalDecision,
+        final_decision: proof.finalDecision,
+        proofStatus: proof.proofStatus,
+        proof_status: proof.proofStatus,
+        ...invoiceProofDashboardFields(
+          proof.verificationRun.riskLevel,
+          proof.verificationRun.issuesFound,
+        ),
+        chain_hash: proof.chain_hash ?? null,
+        createdAt: proof.createdAt,
+        created_at: proof.createdAt,
+      })),
+      total: result.total,
+      limit: parsedLimit,
+      offset: parsedOffset,
+    };
+  }
+
+  @Get('proofs/public')
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 60 } })
+  @ApiOperation({ summary: 'List recent public sandbox proof records' })
+  async listPublicProofs(
+    @Query('product') product?: string,
+    @Query('status') status?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    return this.proofService.listAnonymousProofSummaries({
+      product: parseOptionalProofProduct(product),
+      status: parseOptionalProofRunStatus(status),
+      limit: parseListNumber(limit, 20, 1, 50),
+      offset: parseListNumber(offset, 0, 0, 10_000),
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/proof/:id/export/pdf
+  // Generate and stream a PDF of a ProofRecord.
+  // MUST be declared before GET /api/proof/:id to avoid Express treating
+  // the literal "export" segment as the :id parameter.
+  // ---------------------------------------------------------------------------
+
+  @Get('proof/:id/export/pdf')
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 60 } })
+  @ApiOperation({ summary: 'Export a proof record as a downloadable PDF' })
+  async exportProofAsPdf(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser | null | undefined,
+    @Res() res: Response,
+  ) {
+    const { proof, verification } = await this.proofService.getProofWithVerificationRunUnscoped(id);
+
+    if (!proof) {
+      throw new NotFoundException(`ProofRecord ${id} not found`);
+    }
+
+    // Retention gate.
+    if (isRetentionExpired(proof)) {
+      throw new HttpException(
+        'This proof has been archived or expired per the retention policy.',
+        HttpStatus.GONE,
+      );
+    }
+
+    // Determine ownership.
+    const callerOrgId = user ? await this.runner.resolveOrgForUser(user) : null;
+    const isOwner =
+      callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && callerOrgId === proof.orgId;
+
+    // Wrong-org authenticated user → 404.
+    if (user && callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && !isOwner) {
+      throw new NotFoundException(`ProofRecord ${id} not found`);
+    }
+
+    // Dynamic import keeps pdfkit out of the module-load critical path.
+    const PDFDocument = (await import('pdfkit')).default;
+    const doc = new PDFDocument({ margin: 50 });
+
+    res.setHeader('Content-Type', 'application/pdf');
+
+    if (!isOwner) {
+      // Public caller — emit a clearly-labelled redacted public summary PDF.
+      // Does NOT include raw evidence, model output, or financial details.
+      res.setHeader('Content-Disposition', `attachment; filename="proof-${id}-public-summary.pdf"`);
+      doc.pipe(res);
+
+      doc
+        .fontSize(18)
+        .font('Helvetica-Bold')
+        .text('Chain Verify Proof — Public Summary', { align: 'center' });
+      doc.moveDown(0.5);
+      doc
+        .fontSize(9)
+        .font('Helvetica')
+        .fillColor('#cc6600')
+        .text(
+          'REDACTED — Full proof available to authenticated members of the owning organisation only.',
+          { align: 'center' },
+        );
+      doc.moveDown(1);
+
+      doc.moveTo(50, doc.y).lineTo(550, doc.y).strokeColor('#cccccc').stroke();
+      doc.moveDown(0.5);
+
+      const fields: Array<[string, string]> = [
+        ['Proof ID', proof.id ?? id],
+        ['Product', String(proof.product ?? 'unknown')],
+        ['Final Decision', String(proof.finalDecision ?? 'unknown')],
+        [
+          'Verification Status',
+          verification ? statusToApi(verification.status as ProofRunStatus) : 'N/A',
+        ],
+        ['Risk Level', verification ? verification.riskLevel.toLowerCase() : 'N/A'],
+        [
+          'Issues Count',
+          String(
+            Array.isArray(verification?.issuesFound)
+              ? (verification!.issuesFound as unknown[]).length
+              : 0,
+          ),
+        ],
+        ['Chain Hash', proof.chain_hash ?? 'N/A'],
+        ['Prev Chain Hash', proof.prev_chain_hash ?? 'N/A'],
+        ['Signing Status', describeSigningStatus(presentProofSigning(proof).signing_status)],
+        ['Created', String(proof.createdAt ?? 'unknown')],
+        ['Verified By', 'Chain Verify'],
+      ];
+      doc.fillColor('#000000');
+      for (const [label, value] of fields) {
+        doc.fontSize(11).font('Helvetica-Bold').text(`${label}:`);
+        doc.fontSize(11).font('Helvetica').text(value);
+        doc.moveDown(0.3);
+      }
+
+      doc.moveDown(1);
+      doc.moveTo(50, doc.y).lineTo(550, doc.y).strokeColor('#cccccc').stroke();
+      doc.moveDown(0.5);
+      doc
+        .fontSize(9)
+        .fillColor('#999999')
+        .text(
+          'This public summary was generated by Chain Verify. Sign in to access the full proof report.',
+          { align: 'center' },
+        );
+      doc.end();
+      return;
+    }
+
+    res.setHeader('Content-Disposition', `attachment; filename="proof-${id}.pdf"`);
+    doc.pipe(res);
+
+    // Header
+    doc.fontSize(20).font('Helvetica-Bold').text('Chain Verify Proof Report', { align: 'center' });
+    doc.moveDown(0.5);
+    doc
+      .fontSize(10)
+      .font('Helvetica')
+      .fillColor('#666666')
+      .text(`Generated: ${new Date().toISOString()}`, { align: 'center' });
+    doc.moveDown(1);
+
+    // Divider
+    doc.moveTo(50, doc.y).lineTo(550, doc.y).strokeColor('#cccccc').stroke();
+    doc.moveDown(0.5);
+
+    // Proof details
+    doc.fontSize(12).font('Helvetica-Bold').fillColor('#000000').text('Proof ID:');
+    doc
+      .fontSize(11)
+      .font('Helvetica')
+      .text(proof.id ?? id);
+    doc.moveDown(0.5);
+
+    doc.fontSize(12).font('Helvetica-Bold').text('Product:');
+    doc
+      .fontSize(11)
+      .font('Helvetica')
+      .text(String(proof.product ?? 'unknown'));
+    doc.moveDown(0.5);
+
+    if (verification) {
+      doc.fontSize(12).font('Helvetica-Bold').text('Verification Status:');
+      doc
+        .fontSize(11)
+        .font('Helvetica')
+        .text(String(verification.status ?? 'unknown'));
+      doc.moveDown(0.5);
+
+      doc.fontSize(12).font('Helvetica-Bold').text('Risk Level:');
+      doc
+        .fontSize(11)
+        .font('Helvetica')
+        .text(String(verification.riskLevel ?? 'unknown'));
+      doc.moveDown(0.5);
+
+      doc.fontSize(12).font('Helvetica-Bold').text('Confidence:');
+      const conf =
+        verification.confidence != null
+          ? `${(Number(verification.confidence) / 100).toFixed(2)}`
+          : 'N/A';
+      doc.fontSize(11).font('Helvetica').text(conf);
+      doc.moveDown(0.5);
+
+      // Issues
+      const issues = Array.isArray(verification.issuesFound) ? verification.issuesFound : [];
+      doc.fontSize(12).font('Helvetica-Bold').text(`Issues Found (${issues.length}):`);
+      if (issues.length === 0) {
+        doc.fontSize(11).font('Helvetica').text('None');
+      } else {
+        issues.forEach((issue: unknown) => {
+          const i = issue as Record<string, unknown>;
+          doc
+            .fontSize(11)
+            .font('Helvetica')
+            .text(
+              `• [${String(i.severity ?? 'info')}] ${String(i.message ?? i.code ?? JSON.stringify(i))}`,
+            );
+        });
+      }
+      doc.moveDown(0.5);
+    }
+
+    doc.fontSize(12).font('Helvetica-Bold').text('Final Decision:');
+    doc
+      .fontSize(11)
+      .font('Helvetica')
+      .text(String(proof.finalDecision ?? 'unknown'));
+    doc.moveDown(0.5);
+
+    doc.fontSize(12).font('Helvetica-Bold').text('Created:');
+    doc
+      .fontSize(11)
+      .font('Helvetica')
+      .text(String(proof.createdAt ?? 'unknown'));
+    doc.moveDown(1);
+
+    doc.fontSize(12).font('Helvetica-Bold').text('Proof Metadata:');
+    doc
+      .fontSize(10)
+      .font('Helvetica')
+      .text(`Chain hash: ${proof.chain_hash ?? 'N/A'}`);
+    doc
+      .fontSize(10)
+      .font('Helvetica')
+      .text(`Previous chain hash: ${proof.prev_chain_hash ?? 'N/A'}`);
+    doc
+      .fontSize(10)
+      .font('Helvetica')
+      .text(`Conduit proof ID: ${proof.conduit_proof_id ?? 'N/A'}`);
+    doc
+      .fontSize(10)
+      .font('Helvetica')
+      .text(
+        `Signing status: ${describeSigningStatus(presentProofSigning(proof).signing_status)}` +
+          `\nProof signature: ${proof.proof_signature ?? 'N/A'}`,
+      );
+    if (proof.proof_signature && process.env['PROOF_SIGNING_PUBLIC_KEY']) {
+      doc
+        .fontSize(10)
+        .font('Helvetica')
+        .text(`Signing public key: ${process.env['PROOF_SIGNING_PUBLIC_KEY']}`);
+    }
+    doc.moveDown(1);
+
+    // Footer
+    doc.moveTo(50, doc.y).lineTo(550, doc.y).strokeColor('#cccccc').stroke();
+    doc.moveDown(0.5);
+    doc
+      .fontSize(9)
+      .fillColor('#999999')
+      .text('This report was generated by Chain Verify. Records are audit-ready proof reports.', {
+        align: 'center',
+      });
+
+    doc.end();
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/proof/:id/export/json
+  // Export a full ProofRecord as a structured JSON download.
+  // MUST be declared before GET /api/proof/:id (same route collision reason as PDF).
+  // ---------------------------------------------------------------------------
+
+  @Get('proof/:id/export/json')
+  @Public()
+  @Throttle({ default: { ttl: 60000, limit: 60 } })
+  @ApiOperation({ summary: 'Export a proof record as a downloadable JSON file' })
+  async exportProofAsJson(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser | null | undefined,
+    @Res() res: Response,
+  ) {
+    const { proof, verification } = await this.proofService.getProofWithVerificationRunUnscoped(id);
+
+    if (!proof) {
+      throw new NotFoundException(`ProofRecord ${id} not found`);
+    }
+
+    // Retention gate.
+    if (isRetentionExpired(proof)) {
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="proof-${id}-notice.json"`);
+      res.json({
+        proof_id: proof.id,
+        product: proof.product,
+        created_at: proof.createdAt,
+        retention_expired: true,
+        message: 'This proof has been archived or expired per the retention policy.',
+        exported_at: new Date().toISOString(),
+      });
+      return;
+    }
+
+    // Determine ownership.
+    const callerOrgId = user ? await this.runner.resolveOrgForUser(user) : null;
+    const isOwner =
+      callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && callerOrgId === proof.orgId;
+
+    // Wrong-org authenticated user → 404 (consistent with getProof).
+    if (user && callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && !isOwner) {
+      throw new NotFoundException(`ProofRecord ${id} not found`);
+    }
+
+    if (isOwner) {
+      // Full export for owning-org member.
+      const payload = {
+        proof_id: proof.id,
+        org_id: proof.orgId,
+        product: proof.product,
+        subject: proof.subject,
+        summary: proof.summary,
+        final_decision: proof.finalDecision,
+        proof_status: proof.proofStatus,
+        evidence: Array.isArray(proof.evidence) ? proof.evidence : [],
+        timeline: Array.isArray(proof.timeline) ? proof.timeline : [],
+        chain_hash: proof.chain_hash ?? null,
+        prev_chain_hash: proof.prev_chain_hash ?? null,
+        proof_signature: proof.proof_signature ?? null,
+        signing_status: presentProofSigning(proof).signing_status,
+        signed: presentProofSigning(proof).signed,
+        signing_public_key: proof.proof_signature
+          ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
+          : null,
+        conduit_proof_id: proof.conduit_proof_id ?? null,
+        created_at: proof.createdAt,
+        updated_at: proof.updatedAt,
+        verification: verification
+          ? {
+              verification_id: verification.id,
+              verification_status: statusToApi(verification.status as ProofRunStatus),
+              risk_level: verification.riskLevel.toLowerCase(),
+              confidence:
+                verification.confidence !== null && verification.confidence !== undefined
+                  ? normaliseConfidence(verification.confidence)
+                  : null,
+              input_summary: verification.inputSummary,
+              output_summary: verification.outputSummary ?? null,
+              issues_found: Array.isArray(verification.issuesFound) ? verification.issuesFound : [],
+              checks_performed: Array.isArray(verification.checksPerformed)
+                ? verification.checksPerformed
+                : [],
+              created_at: verification.createdAt,
+            }
+          : null,
+        exported_at: new Date().toISOString(),
+      };
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="proof-${id}.json"`);
+      res.json(payload);
+      return;
+    }
+
+    // Public caller — return a clearly-labelled redacted public summary.
+    // Excludes raw evidence, model output, financial details, org/user IDs.
+    const issueCount = Array.isArray(verification?.issuesFound)
+      ? (verification!.issuesFound as unknown[]).length
+      : 0;
+    const redactedPayload = {
+      _notice: 'Public Proof Summary — full data available to authenticated org members only.',
+      proof_id: proof.id,
+      product: proof.product,
+      created_at: proof.createdAt,
+      verification_status: verification ? statusToApi(verification.status as ProofRunStatus) : null,
+      risk_level: verification ? verification.riskLevel.toLowerCase() : null,
+      issues_count: issueCount,
+      final_decision: proof.finalDecision,
+      chain_hash: proof.chain_hash ?? null,
+      prev_chain_hash: proof.prev_chain_hash ?? null,
+      signature_present: presentProofSigning(proof).signed,
+      signing_status: presentProofSigning(proof).signing_status,
+      signing_public_key: proof.proof_signature
+        ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
+        : null,
+      verified_by: 'Chain Verify',
+      redacted: true,
+      exported_at: new Date().toISOString(),
+    };
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="proof-${id}-public-summary.json"`);
+    res.json(redactedPayload);
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/proof/chain/verify
+  // Full chain-walk verification for the caller's org: walks every ProofRecord
+  // back to genesis (or to `startProofId` if given), re-verifying at each step
+  // that (a) the record's own chain_hash recomputes from its own content, and
+  // (b) its prev_chain_hash equals the ACTUAL current chain_hash stored on its
+  // predecessor — not merely what this record claims. See
+  // ProofService.walkProofChain for the full algorithm and the residual
+  // limitation it documents (a fully self-consistent re-forgery of an entire
+  // chain suffix is not detectable by any bare hash chain without an
+  // externally anchored checkpoint, which is out of scope here).
+  //
+  // Authenticated + org-scoped (no @Public()): unlike the single-record
+  // /verify endpoint, this reveals how many proof records an org has and
+  // whether their internal chain is intact, so it is not exposed anonymously.
+  //
+  // MUST be declared before GET /api/proof/:id/verify: both routes have the
+  // identical shape `proof/<segment>/verify`, and Nest (via the underlying
+  // Express router) matches path-to-regexp patterns in declaration order, not
+  // by specificity. With the literal `chain/verify` route declared AFTER the
+  // parameterised `:id/verify` route, a request to GET /api/proof/chain/verify
+  // was silently captured by verifyProofRecord() with id='chain' and never
+  // reached this handler at all — confirmed with a live Nest+Express route
+  // probe before fixing. Declaring the literal route first restores normal
+  // "static before dynamic" route precedence.
+  // ---------------------------------------------------------------------------
+
+  @Get('proof/chain/verify')
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
+  @ApiOperation({
+    summary: "Walk and verify an organization's full proof chain back to genesis",
+    description:
+      'Re-verifies every record in the chain (or the requested suffix), independently ' +
+      "confirming each record's prev_chain_hash against its predecessor's actual current " +
+      'chain_hash. Reports the first break found, not just pass/fail.',
+  })
+  async verifyProofChain(
+    @CurrentUser() user: AuthenticatedUser | null | undefined,
+    @Query('startProofId') startProofId?: string,
+  ): Promise<ChainWalkResult & { scope: 'full_chain' }> {
+    const orgId = await this.runner.resolveOrgForUser(user);
+    const result = await this.proofService.walkProofChain(orgId, {
+      startProofId: startProofId || undefined,
+    });
+    return { ...result, scope: 'full_chain' };
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/proof/:id/verify
+  // Recompute ONE record's own hash and verify optional Chain Verify signature.
+  // MUST be declared before GET /api/proof/:id (and AFTER GET /api/proof/chain/verify
+  // — see that route's comment) to avoid route collisions.
+  //
+  // SCOPE, READ BEFORE CHANGING THE RESPONSE SHAPE: this only proves the named
+  // record is internally self-consistent (its chain_hash recomputes from its
+  // own stored id/orgId/summary/evidence/prev_chain_hash). It does NOT re-fetch
+  // the predecessor named by prev_chain_hash and confirm that predecessor's
+  // CURRENT chain_hash still matches — so it cannot prove the record's place
+  // in the wider chain is intact, only that this one record wasn't edited
+  // without also being re-hashed. A "verified: true" here is a fast per-record
+  // spot-check, not proof that the org's whole audit chain is untampered.
+  // For that, use GET /api/proof/chain/verify (walks every link back to
+  // genesis). AuditProof sells compliance/audit bundles off this signal, so
+  // do not loosen `scope`/`chain_verified_by` below to imply more than a
+  // single-record check without also fixing this comment and the docs page.
+  // ---------------------------------------------------------------------------
+
+  @Get('proof/:id/verify')
+  @Public()
+  @ApiOperation({
+    summary: 'Verify a single proof record\'s own chain hash and optional signature metadata',
+    description:
+      'Single-record spot-check only: confirms this record is internally self-consistent. ' +
+      'It does NOT confirm the predecessor named by prev_chain_hash still has that chain_hash ' +
+      'today, so it cannot certify the full chain is intact — use GET /api/proof/chain/verify for that.',
+  })
+  async verifyProofRecord(
+    @Param('id') id: string,
+    @CurrentUser() _user: AuthenticatedUser | null | undefined,
+  ) {
+    const { proof, verification } = await this.proofService.getProofWithVerificationRunUnscoped(id);
+
+    if (!proof) {
+      throw new NotFoundException(`ProofRecord ${id} not found`);
+    }
+
+    const recomputedChainHash = computeProofChainHash({
+      id: proof.id,
+      orgId: proof.orgId,
+      summary: proof.summary,
+      evidence: proof.evidence,
+      prevChainHash: proof.prev_chain_hash,
+    });
+    const chainHashMatches = !!proof.chain_hash && proof.chain_hash === recomputedChainHash;
+    const signatureValid = verifyProofSignature(proof.chain_hash, proof.proof_signature);
+
+    return {
+      proof_id: proof.id,
+      verification_id: verification?.id ?? null,
+      chain_hash: proof.chain_hash ?? null,
+      prev_chain_hash: proof.prev_chain_hash ?? null,
+      recomputed_chain_hash: recomputedChainHash,
+      chain_hash_matches: chainHashMatches,
+      proof_signature: proof.proof_signature ?? null,
+      signing_status: presentProofSigning(proof).signing_status,
+      signed: presentProofSigning(proof).signed,
+      signing_public_key: proof.proof_signature
+        ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
+        : null,
+      signature_valid: signatureValid,
+      verified: chainHashMatches && signatureValid !== false,
+      verification_level: signatureValid === true ? 'signed_hash_chain' : 'hash_chain',
+      // Explicit, not inferable from the fields above: this call checked ONE
+      // record, not the chain it belongs to. See GET /api/proof/chain/verify.
+      scope: 'single_record',
+      note:
+        'This confirms only that this one record is internally self-consistent. It does not ' +
+        "confirm this record's predecessor is unaltered — call GET /api/proof/chain/verify " +
+        'to verify the full chain back to genesis.',
+      checked_at: new Date().toISOString(),
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/proof/:id
+  // Fetch a saved ProofRecord by id.
+  // ---------------------------------------------------------------------------
+
+  @Get('proof/:id')
+  @Public()
+  @ApiOperation({ summary: 'Fetch a proof record by ID' })
+  async getProof(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser | null | undefined,
+  ) {
+    const { proof, verification } = await this.proofService.getProofWithVerificationRunUnscoped(id);
+
+    // Retention gate: if proof is expired/archived, return a minimal notice.
+    if (isRetentionExpired(proof)) {
+      return {
+        proof_id: proof.id,
+        product: proof.product,
+        proof_status: proof.proofStatus,
+        created_at: proof.createdAt,
+        retention_expired: true,
+        message: 'This proof has been archived or expired per the retention policy.',
+        verified_by: 'Chain Verify',
+      };
+    }
+
+    // Determine whether the caller owns this proof.
+    const callerOrgId = user ? await this.runner.resolveOrgForUser(user) : null;
+    const isOwner =
+      callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && callerOrgId === proof.orgId;
+
+    if (isOwner) {
+      // Full response for authenticated owning-org member.
+      return {
+        proof_id: proof.id,
+        org_id: proof.orgId,
+        product: proof.product,
+        subject: proof.subject,
+        summary: proof.summary,
+        final_decision: proof.finalDecision,
+        proof_status: proof.proofStatus,
+        evidence: Array.isArray(proof.evidence) ? proof.evidence : [],
+        timeline: Array.isArray(proof.timeline) ? proof.timeline : [],
+        export_urls: Array.isArray(proof.exportUrls) ? proof.exportUrls : [],
+        chain_hash: proof.chain_hash ?? null,
+        prev_chain_hash: proof.prev_chain_hash ?? null,
+        proof_signature: proof.proof_signature ?? null,
+        signing_status: presentProofSigning(proof).signing_status,
+        signed: presentProofSigning(proof).signed,
+        signing_public_key: proof.proof_signature
+          ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
+          : null,
+        conduit_proof_id: proof.conduit_proof_id ?? null,
+        created_at: proof.createdAt,
+        verification: verification
+          ? {
+              verification_id: verification.id,
+              verification_status: statusToApi(verification.status as ProofRunStatus),
+              risk_level: verification.riskLevel.toLowerCase(),
+              confidence:
+                verification.confidence !== null && verification.confidence !== undefined
+                  ? normaliseConfidence(verification.confidence)
+                  : null,
+            }
+          : null,
+      };
+    }
+
+    // Wrong-org authenticated user → 404 to avoid leaking existence to non-owners.
+    if (user && callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID) {
+      throw new NotFoundException(`ProofRecord ${id} not found`);
+    }
+
+    // Public / unauthenticated caller — return redacted summary only.
+    // Excludes: raw submitted input, raw model output, invoice/vendor/bank/payment
+    // details, evidence array, uploaded files, internal notes, orgId/userId,
+    // private request payloads. Includes: public tamper-evidence fields only.
+    const issueCount = Array.isArray(verification?.issuesFound)
+      ? (verification!.issuesFound as unknown[]).length
+      : 0;
+    return {
+      proof_id: proof.id,
+      product: proof.product,
+      source_type: proof.verificationRunId ? 'api_output' : null,
+      created_at: proof.createdAt,
+      verification_timestamp: verification?.updatedAt ?? verification?.createdAt ?? null,
+      verification_status: verification ? statusToApi(verification.status as ProofRunStatus) : null,
+      risk_level: verification ? verification.riskLevel.toLowerCase() : null,
+      issues_count: issueCount,
+      chain_hash: proof.chain_hash ?? null,
+      prev_chain_hash: proof.prev_chain_hash ?? null,
+      signature_present: presentProofSigning(proof).signed,
+      signing_status: presentProofSigning(proof).signing_status,
+      signing_public_key: proof.proof_signature
+        ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
+        : null,
+      final_decision: proof.finalDecision,
+      verified_by: 'Chain Verify',
+      redacted: true,
+    };
+  }
+
+  // Map a persisted SoftwareDeliveryVerification (+results) to the same response
+  // shape POST /api/verify returns, so retrieval is consistent with creation.
+  // confidence and recommended_action are not persisted, so they are recomputed
+  // from the stored check counts using the same scoring rules as the orchestrator.
+  private formatSoftwareDeliveryRecord(
+    record: {
+      proofId: string;
+      overallStatus: string;
+      tier: string;
+      jobType: string;
+      escalated: boolean;
+      escalationReason: string | null;
+      buyerSummary: string | null;
+      checksPassed: number;
+      checksFailed: number;
+      checksWarning: number;
+      checksSkipped: number;
+      repoOwner?: string | null;
+      repoName?: string | null;
+      beforeSha?: string | null;
+      afterSha?: string | null;
+      prNumber?: number | null;
+      deployUrl?: string | null;
+      jobStartedAt?: Date | null;
+      createdAt?: Date | null;
+      results: Array<{
+        checkId: string;
+        checkName: string;
+        status: string;
+        detail: string | null;
+        durationMs: number | null;
+        evidence: unknown;
+      }>;
+    },
+    options: { redacted?: boolean } = {},
+  ) {
+    const redacted = options.redacted === true;
+    const verificationStatus = record.overallStatus.toLowerCase().replaceAll('_', '-');
+    const confidence = Math.max(
+      0,
+      Math.min(1, 1 - record.checksFailed * 0.15 - record.checksWarning * 0.05),
+    );
+    const recommendedAction =
+      record.overallStatus === 'FAILED'
+        ? 'blocked'
+        : record.overallStatus === 'NEEDS_REVIEW' || record.checksWarning > 0
+          ? 'human_review'
+          : 'approved';
+    const issuesFound = record.results
+      .filter((r) => r.status === 'FAIL' || r.status === 'WARNING')
+      .map((r) => ({
+        check_id: r.checkId,
+        check_name: r.checkName,
+        status: r.status,
+        // Withhold free-text detail from non-owners (may carry repo internals).
+        ...(redacted ? {} : { detail: r.detail }),
+      }));
+    // FIX 1 (C2/H3): repo identity fields, deploy_url, and buyer summary are
+    // redacted for non-owning callers. Only proof_id, source_type,
+    // verification_status, confidence, tier_run, job_type, check counts,
+    // recommended_action, and redacted:true are always visible.
+    return {
+      proof_id: record.proofId,
+      source_type: 'software_delivery',
+      verification_status: verificationStatus,
+      confidence: Math.round(confidence * 100) / 100,
+      tier_run: record.tier,
+      job_type: record.jobType,
+      ...(redacted
+        ? {}
+        : {
+            repo_owner: record.repoOwner ?? null,
+            repo_name: record.repoName ?? null,
+            before_sha: record.beforeSha ?? null,
+            after_sha: record.afterSha ?? null,
+            pr_number: record.prNumber ?? null,
+            deploy_url: record.deployUrl ?? null,
+          }),
+      job_started_at: record.jobStartedAt ? record.jobStartedAt.toISOString() : null,
+      created_at: record.createdAt ? record.createdAt.toISOString() : null,
+      escalated: record.escalated,
+      escalation_reason: record.escalationReason ?? undefined,
+      summary: redacted ? '' : (record.buyerSummary ?? ''),
+      checks_passed: record.checksPassed,
+      checks_failed: record.checksFailed,
+      checks_warning: record.checksWarning,
+      checks_skipped: record.checksSkipped,
+      issues_found: issuesFound,
+      recommended_action: recommendedAction,
+      ...(redacted ? { redacted: true } : {}),
+      results: record.results.map((r) => ({
+        check_id: r.checkId,
+        check_name: r.checkName,
+        status: r.status,
+        duration_ms: r.durationMs,
+        // detail/evidence are free-text that can carry repo internals (paths,
+        // diffs) — withheld from non-owning callers. issues_found above still
+        // surfaces failed/warning check names without the raw evidence body.
+        ...(redacted ? {} : { detail: r.detail, evidence: r.evidence }),
+      })),
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/usage
+  // Return verification usage for the caller's org with plan-aware limits.
+  // Response: { used, remaining, limit, plan, period_start, period_end }
+  // ---------------------------------------------------------------------------
+
+  @Get('usage')
+  @Public()
+  @ApiOperation({ summary: 'Return verification usage and plan limits for the caller org' })
+  async getUsage(
+    @CurrentUser() user: AuthenticatedUser | null | undefined,
+    @Req() req: Request,
+    @Query('product') product?: string,
+  ) {
+    const now = new Date();
+    const calMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const calMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    const freePlan = resolveVerifyApiPlan('free');
+
+    if (!user) {
+      // Partition the demo quota per IP so a single caller can't see (or
+      // exhaust) the global anonymous pool. See Issue #8 in
+      // customer-flow-qa/master-issues.md.
+      const ip = clientIpFromRequest(req);
+      const { used } = await getDemoIpUsage(ip);
+      const limit = DEMO_PER_IP_MONTHLY_LIMIT;
+      return {
+        used,
+        remaining: Math.max(0, limit - used),
+        limit,
+        plan: freePlan.slug,
+        retention_days: freePlan.retentionDays,
+        overage_cents: freePlan.overageCents,
+        period_start: calMonthStart.toISOString(),
+        period_end: calMonthEnd.toISOString(),
+        scope: 'per_ip_demo',
+      };
+    }
+
+    const orgId = await this.runner.resolveOrgForUser(user);
+
+    if (product === 'software-delivery' || product === 'software_delivery') {
+      const calMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const calMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+      const limit = await this.runner.resolveSoftwareDeliveryMonthlyLimit(orgId);
+      const used = 0;
+      return {
+        used,
+        remaining: typeof limit === 'number' ? Math.max(0, limit - used) : null,
+        limit,
+        runs_this_month: used,
+        runs_limit: limit,
+        plan: (await this.runner.resolveSoftwareDeliveryPlanSlug(orgId)) ?? freePlan.slug,
+        retention_days: freePlan.retentionDays,
+        overage_cents: freePlan.overageCents,
+        period_start: calMonthStart.toISOString(),
+        period_end: calMonthEnd.toISOString(),
+        product: SOFTWARE_DELIVERY_USAGE_PRODUCT,
+      };
+    }
+
+    // When ?product= is specified, prefer ProofProductEntitlement quota
+    if (product && ['verify-api', 'agent-gate', 'audit-proof', 'invoice-proof'].includes(product)) {
+      const proofType =
+        product === 'invoice-proof'
+          ? ProofProductType.INVOICE_PROOF
+          : product === 'audit-proof'
+            ? ProofProductType.AUDIT_PROOF
+            : ProofProductType.VERIFY_API;
+
+      const quota = await this.proofBilling.resolveProofQuota(orgId, proofType);
+      const entitlement = await this.proofBilling.getActiveProofEntitlement(orgId, proofType);
+
+      const periodStart = entitlement?.periodStart ?? calMonthStart;
+      const periodEnd = entitlement?.periodEnd ?? calMonthEnd;
+
+      const used = await this.prisma.verificationRun.count({
+        where: { orgId, createdAt: { gte: periodStart, lte: periodEnd } },
+      });
+
+      const limit = quota.monthlyLimit;
+      return {
+        used,
+        remaining: typeof limit === 'number' ? Math.max(0, limit - used) : null,
+        limit,
+        plan: quota.planSlug,
+        retention_days: null,
+        overage_cents: null,
+        period_start: periodStart.toISOString(),
+        period_end: periodEnd.toISOString(),
+      };
+    }
+
+    const quota = await this.proofBilling.resolveProofQuota(orgId, ProofProductType.VERIFY_API);
+    const entitlement = await this.proofBilling.getActiveProofEntitlement(orgId, ProofProductType.VERIFY_API);
+    const periodStart = entitlement?.periodStart ?? calMonthStart;
+    const periodEnd = entitlement?.periodEnd ?? calMonthEnd;
+    const planConfig = resolveVerifyApiPlan(quota.planSlug);
+    const limit = quota.monthlyLimit ?? planConfig.monthlyRuns;
+
+    const used = await this.prisma.verificationRun.count({
+      where: { orgId, createdAt: { gte: periodStart, lte: periodEnd } },
+    });
+
+    return {
+      used,
+      remaining: typeof limit === 'number' ? Math.max(0, limit - used) : null,
+      limit,
+      plan: planConfig.slug,
+      retention_days: planConfig.retentionDays,
+      overage_cents: planConfig.overageCents,
+      period_start: periodStart.toISOString(),
+      period_end: periodEnd.toISOString(),
+    };
+  }
+
+}
+
+/**
+ * R1 (P05f(a), Kraken C4 / A-H3): the verification run behind POST /api/verify and
+ * POST /api/verify/demo, moved verbatim out of VerifyApiController so that it can be injected
+ * (the in-host Aptria broker uses it). Behaviour is unchanged: VerifyApiController builds one from
+ * its own collaborators and delegates to it, and VerificationModule provides it for injection.
+ * The logger context stays 'VerifyApiController', so log lines are byte-identical.
+ */
+@Injectable()
+export class VerifyRunnerService {
+  readonly logger = new Logger(VerifyApiController.name);
+
+  constructor(
+    private readonly verificationService: VerificationService,
+    private readonly proofService: ProofService,
+    private readonly prisma: PrismaService,
+    private readonly proofBilling: ProofBillingService,
+    private readonly proofClaim: ProofClaimService,
+    private readonly aiAnalysis: AiAnalysisService,
+    private readonly softwareDelivery: SoftwareDeliveryService,
+    private readonly verifyApiUsage: VerifyApiUsageService,
+  ) {}
+
+  // Verify-result logging (cbv-vlog1): ONE structured, greppable line per
+  // verification run, emitted for EVERY 200 answer — passed / needs_review /
+  // failed (and 'blocked' for a critical bank-account change) — on the main
+  // path, the audit_proof degraded path, and both software_delivery paths.
+  // The 503 LLM-unavailable path keeps its own error log and never calls
+  // this, so a fail-closed run is logged exactly once, as an error.
+  // PII-safe: only the run id, task, status, risk, confidence, issue count
+  // and the findings (rule/severity/message — the same findings returned in
+  // the response body) are logged. Never the raw document/output body, and
+  // the composed line is scrubbed for emails / key-like tokens first.
+  private logVerifyResult(
+    runId: string,
+    task: string,
+    status: string,
+    risk: string,
+    confidence: number,
+    issues: Array<{
+      rule?: string | null;
+      severity?: string | null;
+      message?: string | null;
+    }>,
+  ): void {
+    const findings =
+      issues.length === 0
+        ? 'none'
+        : issues
+            .map((i) => `[${i.rule ?? 'unknown'}|${i.severity ?? 'unknown'}] ${i.message ?? ''}`)
+            .join('; ');
+    this.logger.log(
+      redactVerifyLogText(
+        `Verification run ${runId} task=${task} status=${status} risk=${risk} confidence=${confidence} issues=${issues.length} findings=${findings}`,
+      ),
+    );
+  }
+
+  async runVerification(
     body: {
       source_type?: string;
       task?: string;
@@ -3796,952 +4740,19 @@ export class VerifyApiController {
     };
   }
 
-  // ---------------------------------------------------------------------------
-  // GET /api/verify/:id
-  // Fetch a saved VerificationRun by id.
-  // ---------------------------------------------------------------------------
-
-  @Get('verify/:id')
-  @Public()
-  @ApiOperation({ summary: 'Fetch a verification run by ID' })
-  async getVerify(
-    @Param('id') id: string,
-    @CurrentUser() user: AuthenticatedUser | null | undefined,
-  ) {
-    const orgId = await this.resolveOrgForUser(user);
-    const run = await this.verificationService.getVerificationRun(orgId, id);
-
-    return {
-      verification_id: run.id,
-      org_id: run.orgId,
-      product: run.product,
-      source_type: run.sourceType,
-      verification_status: statusToApi(run.status as ProofRunStatus),
-      risk_level: run.riskLevel.toLowerCase(),
-      confidence:
-        run.confidence !== null && run.confidence !== undefined
-          ? normaliseConfidence(run.confidence)
-          : null,
-      input_summary: run.inputSummary,
-      output_summary: run.outputSummary ?? null,
-      issues_found: Array.isArray(run.issuesFound) ? run.issuesFound : [],
-      checks_performed: Array.isArray(run.checksPerformed) ? run.checksPerformed : [],
-      created_at: run.createdAt,
-      updated_at: run.updatedAt,
-    };
-  }
-
-  // ---------------------------------------------------------------------------
-  // GET /api/proof
-  // List proof records for the caller. Anonymous callers see recent sandbox
-  // records only; authenticated callers are scoped to their organization.
-  // MUST be declared before GET /api/proof/:id to avoid route shadowing.
-  // ---------------------------------------------------------------------------
-
-  @Get('proof')
-  @Public()
-  @Throttle({ default: { ttl: 60000, limit: 60 } })
-  @ApiOperation({ summary: 'List proof records for the caller or public sandbox' })
-  async listProofRecords(
-    @CurrentUser() user: AuthenticatedUser | null | undefined,
-    @Query('product') product?: string,
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
-  ) {
-    const parsedProduct = parseOptionalProofProduct(product);
-    const parsedLimit = parseListNumber(limit, 20, 1, 50);
-    const parsedOffset = parseListNumber(offset, 0, 0, 10_000);
-
-    if (!user) {
-      return this.proofService.listAnonymousProofSummaries({
-        product: parsedProduct,
-        limit: parsedLimit,
-        offset: parsedOffset,
-      });
-    }
-
-    const orgId = await this.resolveOrgForUser(user);
-    const result = await this.proofService.listProofs(
-      orgId,
-      parsedProduct,
-      undefined,
-      undefined,
-      parsedLimit,
-      parsedOffset,
-    );
-
-    return {
-      data: result.proofs.map((proof) => ({
-        id: proof.id,
-        proof_id: proof.id,
-        verificationRunId: proof.verificationRunId,
-        verification_id: proof.verificationRunId,
-        product: proof.product,
-        subject: proof.subject,
-        summary: proof.summary,
-        finalDecision: proof.finalDecision,
-        final_decision: proof.finalDecision,
-        proofStatus: proof.proofStatus,
-        proof_status: proof.proofStatus,
-        ...invoiceProofDashboardFields(
-          proof.verificationRun.riskLevel,
-          proof.verificationRun.issuesFound,
-        ),
-        chain_hash: proof.chain_hash ?? null,
-        createdAt: proof.createdAt,
-        created_at: proof.createdAt,
-      })),
-      total: result.total,
-      limit: parsedLimit,
-      offset: parsedOffset,
-    };
-  }
-
-  @Get('proofs/public')
-  @Public()
-  @Throttle({ default: { ttl: 60000, limit: 60 } })
-  @ApiOperation({ summary: 'List recent public sandbox proof records' })
-  async listPublicProofs(
-    @Query('product') product?: string,
-    @Query('status') status?: string,
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
-  ) {
-    return this.proofService.listAnonymousProofSummaries({
-      product: parseOptionalProofProduct(product),
-      status: parseOptionalProofRunStatus(status),
-      limit: parseListNumber(limit, 20, 1, 50),
-      offset: parseListNumber(offset, 0, 0, 10_000),
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // GET /api/proof/:id/export/pdf
-  // Generate and stream a PDF of a ProofRecord.
-  // MUST be declared before GET /api/proof/:id to avoid Express treating
-  // the literal "export" segment as the :id parameter.
-  // ---------------------------------------------------------------------------
-
-  @Get('proof/:id/export/pdf')
-  @Public()
-  @Throttle({ default: { ttl: 60000, limit: 60 } })
-  @ApiOperation({ summary: 'Export a proof record as a downloadable PDF' })
-  async exportProofAsPdf(
-    @Param('id') id: string,
-    @CurrentUser() user: AuthenticatedUser | null | undefined,
-    @Res() res: Response,
-  ) {
-    const { proof, verification } = await this.proofService.getProofWithVerificationRunUnscoped(id);
-
-    if (!proof) {
-      throw new NotFoundException(`ProofRecord ${id} not found`);
-    }
-
-    // Retention gate.
-    if (isRetentionExpired(proof)) {
-      throw new HttpException(
-        'This proof has been archived or expired per the retention policy.',
-        HttpStatus.GONE,
-      );
-    }
-
-    // Determine ownership.
-    const callerOrgId = user ? await this.resolveOrgForUser(user) : null;
-    const isOwner =
-      callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && callerOrgId === proof.orgId;
-
-    // Wrong-org authenticated user → 404.
-    if (user && callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && !isOwner) {
-      throw new NotFoundException(`ProofRecord ${id} not found`);
-    }
-
-    // Dynamic import keeps pdfkit out of the module-load critical path.
-    const PDFDocument = (await import('pdfkit')).default;
-    const doc = new PDFDocument({ margin: 50 });
-
-    res.setHeader('Content-Type', 'application/pdf');
-
-    if (!isOwner) {
-      // Public caller — emit a clearly-labelled redacted public summary PDF.
-      // Does NOT include raw evidence, model output, or financial details.
-      res.setHeader('Content-Disposition', `attachment; filename="proof-${id}-public-summary.pdf"`);
-      doc.pipe(res);
-
-      doc
-        .fontSize(18)
-        .font('Helvetica-Bold')
-        .text('Chain Verify Proof — Public Summary', { align: 'center' });
-      doc.moveDown(0.5);
-      doc
-        .fontSize(9)
-        .font('Helvetica')
-        .fillColor('#cc6600')
-        .text(
-          'REDACTED — Full proof available to authenticated members of the owning organisation only.',
-          { align: 'center' },
-        );
-      doc.moveDown(1);
-
-      doc.moveTo(50, doc.y).lineTo(550, doc.y).strokeColor('#cccccc').stroke();
-      doc.moveDown(0.5);
-
-      const fields: Array<[string, string]> = [
-        ['Proof ID', proof.id ?? id],
-        ['Product', String(proof.product ?? 'unknown')],
-        ['Final Decision', String(proof.finalDecision ?? 'unknown')],
-        [
-          'Verification Status',
-          verification ? statusToApi(verification.status as ProofRunStatus) : 'N/A',
-        ],
-        ['Risk Level', verification ? verification.riskLevel.toLowerCase() : 'N/A'],
-        [
-          'Issues Count',
-          String(
-            Array.isArray(verification?.issuesFound)
-              ? (verification!.issuesFound as unknown[]).length
-              : 0,
-          ),
-        ],
-        ['Chain Hash', proof.chain_hash ?? 'N/A'],
-        ['Prev Chain Hash', proof.prev_chain_hash ?? 'N/A'],
-        ['Signing Status', describeSigningStatus(presentProofSigning(proof).signing_status)],
-        ['Created', String(proof.createdAt ?? 'unknown')],
-        ['Verified By', 'Chain Verify'],
-      ];
-      doc.fillColor('#000000');
-      for (const [label, value] of fields) {
-        doc.fontSize(11).font('Helvetica-Bold').text(`${label}:`);
-        doc.fontSize(11).font('Helvetica').text(value);
-        doc.moveDown(0.3);
-      }
-
-      doc.moveDown(1);
-      doc.moveTo(50, doc.y).lineTo(550, doc.y).strokeColor('#cccccc').stroke();
-      doc.moveDown(0.5);
-      doc
-        .fontSize(9)
-        .fillColor('#999999')
-        .text(
-          'This public summary was generated by Chain Verify. Sign in to access the full proof report.',
-          { align: 'center' },
-        );
-      doc.end();
-      return;
-    }
-
-    res.setHeader('Content-Disposition', `attachment; filename="proof-${id}.pdf"`);
-    doc.pipe(res);
-
-    // Header
-    doc.fontSize(20).font('Helvetica-Bold').text('Chain Verify Proof Report', { align: 'center' });
-    doc.moveDown(0.5);
-    doc
-      .fontSize(10)
-      .font('Helvetica')
-      .fillColor('#666666')
-      .text(`Generated: ${new Date().toISOString()}`, { align: 'center' });
-    doc.moveDown(1);
-
-    // Divider
-    doc.moveTo(50, doc.y).lineTo(550, doc.y).strokeColor('#cccccc').stroke();
-    doc.moveDown(0.5);
-
-    // Proof details
-    doc.fontSize(12).font('Helvetica-Bold').fillColor('#000000').text('Proof ID:');
-    doc
-      .fontSize(11)
-      .font('Helvetica')
-      .text(proof.id ?? id);
-    doc.moveDown(0.5);
-
-    doc.fontSize(12).font('Helvetica-Bold').text('Product:');
-    doc
-      .fontSize(11)
-      .font('Helvetica')
-      .text(String(proof.product ?? 'unknown'));
-    doc.moveDown(0.5);
-
-    if (verification) {
-      doc.fontSize(12).font('Helvetica-Bold').text('Verification Status:');
-      doc
-        .fontSize(11)
-        .font('Helvetica')
-        .text(String(verification.status ?? 'unknown'));
-      doc.moveDown(0.5);
-
-      doc.fontSize(12).font('Helvetica-Bold').text('Risk Level:');
-      doc
-        .fontSize(11)
-        .font('Helvetica')
-        .text(String(verification.riskLevel ?? 'unknown'));
-      doc.moveDown(0.5);
-
-      doc.fontSize(12).font('Helvetica-Bold').text('Confidence:');
-      const conf =
-        verification.confidence != null
-          ? `${(Number(verification.confidence) / 100).toFixed(2)}`
-          : 'N/A';
-      doc.fontSize(11).font('Helvetica').text(conf);
-      doc.moveDown(0.5);
-
-      // Issues
-      const issues = Array.isArray(verification.issuesFound) ? verification.issuesFound : [];
-      doc.fontSize(12).font('Helvetica-Bold').text(`Issues Found (${issues.length}):`);
-      if (issues.length === 0) {
-        doc.fontSize(11).font('Helvetica').text('None');
-      } else {
-        issues.forEach((issue: unknown) => {
-          const i = issue as Record<string, unknown>;
-          doc
-            .fontSize(11)
-            .font('Helvetica')
-            .text(
-              `• [${String(i.severity ?? 'info')}] ${String(i.message ?? i.code ?? JSON.stringify(i))}`,
-            );
-        });
-      }
-      doc.moveDown(0.5);
-    }
-
-    doc.fontSize(12).font('Helvetica-Bold').text('Final Decision:');
-    doc
-      .fontSize(11)
-      .font('Helvetica')
-      .text(String(proof.finalDecision ?? 'unknown'));
-    doc.moveDown(0.5);
-
-    doc.fontSize(12).font('Helvetica-Bold').text('Created:');
-    doc
-      .fontSize(11)
-      .font('Helvetica')
-      .text(String(proof.createdAt ?? 'unknown'));
-    doc.moveDown(1);
-
-    doc.fontSize(12).font('Helvetica-Bold').text('Proof Metadata:');
-    doc
-      .fontSize(10)
-      .font('Helvetica')
-      .text(`Chain hash: ${proof.chain_hash ?? 'N/A'}`);
-    doc
-      .fontSize(10)
-      .font('Helvetica')
-      .text(`Previous chain hash: ${proof.prev_chain_hash ?? 'N/A'}`);
-    doc
-      .fontSize(10)
-      .font('Helvetica')
-      .text(`Conduit proof ID: ${proof.conduit_proof_id ?? 'N/A'}`);
-    doc
-      .fontSize(10)
-      .font('Helvetica')
-      .text(
-        `Signing status: ${describeSigningStatus(presentProofSigning(proof).signing_status)}` +
-          `\nProof signature: ${proof.proof_signature ?? 'N/A'}`,
-      );
-    if (proof.proof_signature && process.env['PROOF_SIGNING_PUBLIC_KEY']) {
-      doc
-        .fontSize(10)
-        .font('Helvetica')
-        .text(`Signing public key: ${process.env['PROOF_SIGNING_PUBLIC_KEY']}`);
-    }
-    doc.moveDown(1);
-
-    // Footer
-    doc.moveTo(50, doc.y).lineTo(550, doc.y).strokeColor('#cccccc').stroke();
-    doc.moveDown(0.5);
-    doc
-      .fontSize(9)
-      .fillColor('#999999')
-      .text('This report was generated by Chain Verify. Records are audit-ready proof reports.', {
-        align: 'center',
-      });
-
-    doc.end();
-  }
-
-  // ---------------------------------------------------------------------------
-  // GET /api/proof/:id/export/json
-  // Export a full ProofRecord as a structured JSON download.
-  // MUST be declared before GET /api/proof/:id (same route collision reason as PDF).
-  // ---------------------------------------------------------------------------
-
-  @Get('proof/:id/export/json')
-  @Public()
-  @Throttle({ default: { ttl: 60000, limit: 60 } })
-  @ApiOperation({ summary: 'Export a proof record as a downloadable JSON file' })
-  async exportProofAsJson(
-    @Param('id') id: string,
-    @CurrentUser() user: AuthenticatedUser | null | undefined,
-    @Res() res: Response,
-  ) {
-    const { proof, verification } = await this.proofService.getProofWithVerificationRunUnscoped(id);
-
-    if (!proof) {
-      throw new NotFoundException(`ProofRecord ${id} not found`);
-    }
-
-    // Retention gate.
-    if (isRetentionExpired(proof)) {
-      res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Content-Disposition', `attachment; filename="proof-${id}-notice.json"`);
-      res.json({
-        proof_id: proof.id,
-        product: proof.product,
-        created_at: proof.createdAt,
-        retention_expired: true,
-        message: 'This proof has been archived or expired per the retention policy.',
-        exported_at: new Date().toISOString(),
-      });
-      return;
-    }
-
-    // Determine ownership.
-    const callerOrgId = user ? await this.resolveOrgForUser(user) : null;
-    const isOwner =
-      callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && callerOrgId === proof.orgId;
-
-    // Wrong-org authenticated user → 404 (consistent with getProof).
-    if (user && callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && !isOwner) {
-      throw new NotFoundException(`ProofRecord ${id} not found`);
-    }
-
-    if (isOwner) {
-      // Full export for owning-org member.
-      const payload = {
-        proof_id: proof.id,
-        org_id: proof.orgId,
-        product: proof.product,
-        subject: proof.subject,
-        summary: proof.summary,
-        final_decision: proof.finalDecision,
-        proof_status: proof.proofStatus,
-        evidence: Array.isArray(proof.evidence) ? proof.evidence : [],
-        timeline: Array.isArray(proof.timeline) ? proof.timeline : [],
-        chain_hash: proof.chain_hash ?? null,
-        prev_chain_hash: proof.prev_chain_hash ?? null,
-        proof_signature: proof.proof_signature ?? null,
-        signing_status: presentProofSigning(proof).signing_status,
-        signed: presentProofSigning(proof).signed,
-        signing_public_key: proof.proof_signature
-          ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
-          : null,
-        conduit_proof_id: proof.conduit_proof_id ?? null,
-        created_at: proof.createdAt,
-        updated_at: proof.updatedAt,
-        verification: verification
-          ? {
-              verification_id: verification.id,
-              verification_status: statusToApi(verification.status as ProofRunStatus),
-              risk_level: verification.riskLevel.toLowerCase(),
-              confidence:
-                verification.confidence !== null && verification.confidence !== undefined
-                  ? normaliseConfidence(verification.confidence)
-                  : null,
-              input_summary: verification.inputSummary,
-              output_summary: verification.outputSummary ?? null,
-              issues_found: Array.isArray(verification.issuesFound) ? verification.issuesFound : [],
-              checks_performed: Array.isArray(verification.checksPerformed)
-                ? verification.checksPerformed
-                : [],
-              created_at: verification.createdAt,
-            }
-          : null,
-        exported_at: new Date().toISOString(),
-      };
-      res.setHeader('Content-Type', 'application/json');
-      res.setHeader('Content-Disposition', `attachment; filename="proof-${id}.json"`);
-      res.json(payload);
-      return;
-    }
-
-    // Public caller — return a clearly-labelled redacted public summary.
-    // Excludes raw evidence, model output, financial details, org/user IDs.
-    const issueCount = Array.isArray(verification?.issuesFound)
-      ? (verification!.issuesFound as unknown[]).length
-      : 0;
-    const redactedPayload = {
-      _notice: 'Public Proof Summary — full data available to authenticated org members only.',
-      proof_id: proof.id,
-      product: proof.product,
-      created_at: proof.createdAt,
-      verification_status: verification ? statusToApi(verification.status as ProofRunStatus) : null,
-      risk_level: verification ? verification.riskLevel.toLowerCase() : null,
-      issues_count: issueCount,
-      final_decision: proof.finalDecision,
-      chain_hash: proof.chain_hash ?? null,
-      prev_chain_hash: proof.prev_chain_hash ?? null,
-      signature_present: presentProofSigning(proof).signed,
-      signing_status: presentProofSigning(proof).signing_status,
-      signing_public_key: proof.proof_signature
-        ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
-        : null,
-      verified_by: 'Chain Verify',
-      redacted: true,
-      exported_at: new Date().toISOString(),
-    };
-    res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Content-Disposition', `attachment; filename="proof-${id}-public-summary.json"`);
-    res.json(redactedPayload);
-  }
-
-  // ---------------------------------------------------------------------------
-  // GET /api/proof/chain/verify
-  // Full chain-walk verification for the caller's org: walks every ProofRecord
-  // back to genesis (or to `startProofId` if given), re-verifying at each step
-  // that (a) the record's own chain_hash recomputes from its own content, and
-  // (b) its prev_chain_hash equals the ACTUAL current chain_hash stored on its
-  // predecessor — not merely what this record claims. See
-  // ProofService.walkProofChain for the full algorithm and the residual
-  // limitation it documents (a fully self-consistent re-forgery of an entire
-  // chain suffix is not detectable by any bare hash chain without an
-  // externally anchored checkpoint, which is out of scope here).
-  //
-  // Authenticated + org-scoped (no @Public()): unlike the single-record
-  // /verify endpoint, this reveals how many proof records an org has and
-  // whether their internal chain is intact, so it is not exposed anonymously.
-  //
-  // MUST be declared before GET /api/proof/:id/verify: both routes have the
-  // identical shape `proof/<segment>/verify`, and Nest (via the underlying
-  // Express router) matches path-to-regexp patterns in declaration order, not
-  // by specificity. With the literal `chain/verify` route declared AFTER the
-  // parameterised `:id/verify` route, a request to GET /api/proof/chain/verify
-  // was silently captured by verifyProofRecord() with id='chain' and never
-  // reached this handler at all — confirmed with a live Nest+Express route
-  // probe before fixing. Declaring the literal route first restores normal
-  // "static before dynamic" route precedence.
-  // ---------------------------------------------------------------------------
-
-  @Get('proof/chain/verify')
-  @Throttle({ default: { ttl: 60000, limit: 10 } })
-  @ApiOperation({
-    summary: "Walk and verify an organization's full proof chain back to genesis",
-    description:
-      'Re-verifies every record in the chain (or the requested suffix), independently ' +
-      "confirming each record's prev_chain_hash against its predecessor's actual current " +
-      'chain_hash. Reports the first break found, not just pass/fail.',
-  })
-  async verifyProofChain(
-    @CurrentUser() user: AuthenticatedUser | null | undefined,
-    @Query('startProofId') startProofId?: string,
-  ): Promise<ChainWalkResult & { scope: 'full_chain' }> {
-    const orgId = await this.resolveOrgForUser(user);
-    const result = await this.proofService.walkProofChain(orgId, {
-      startProofId: startProofId || undefined,
-    });
-    return { ...result, scope: 'full_chain' };
-  }
-
-  // ---------------------------------------------------------------------------
-  // GET /api/proof/:id/verify
-  // Recompute ONE record's own hash and verify optional Chain Verify signature.
-  // MUST be declared before GET /api/proof/:id (and AFTER GET /api/proof/chain/verify
-  // — see that route's comment) to avoid route collisions.
-  //
-  // SCOPE, READ BEFORE CHANGING THE RESPONSE SHAPE: this only proves the named
-  // record is internally self-consistent (its chain_hash recomputes from its
-  // own stored id/orgId/summary/evidence/prev_chain_hash). It does NOT re-fetch
-  // the predecessor named by prev_chain_hash and confirm that predecessor's
-  // CURRENT chain_hash still matches — so it cannot prove the record's place
-  // in the wider chain is intact, only that this one record wasn't edited
-  // without also being re-hashed. A "verified: true" here is a fast per-record
-  // spot-check, not proof that the org's whole audit chain is untampered.
-  // For that, use GET /api/proof/chain/verify (walks every link back to
-  // genesis). AuditProof sells compliance/audit bundles off this signal, so
-  // do not loosen `scope`/`chain_verified_by` below to imply more than a
-  // single-record check without also fixing this comment and the docs page.
-  // ---------------------------------------------------------------------------
-
-  @Get('proof/:id/verify')
-  @Public()
-  @ApiOperation({
-    summary: 'Verify a single proof record\'s own chain hash and optional signature metadata',
-    description:
-      'Single-record spot-check only: confirms this record is internally self-consistent. ' +
-      'It does NOT confirm the predecessor named by prev_chain_hash still has that chain_hash ' +
-      'today, so it cannot certify the full chain is intact — use GET /api/proof/chain/verify for that.',
-  })
-  async verifyProofRecord(
-    @Param('id') id: string,
-    @CurrentUser() _user: AuthenticatedUser | null | undefined,
-  ) {
-    const { proof, verification } = await this.proofService.getProofWithVerificationRunUnscoped(id);
-
-    if (!proof) {
-      throw new NotFoundException(`ProofRecord ${id} not found`);
-    }
-
-    const recomputedChainHash = computeProofChainHash({
-      id: proof.id,
-      orgId: proof.orgId,
-      summary: proof.summary,
-      evidence: proof.evidence,
-      prevChainHash: proof.prev_chain_hash,
-    });
-    const chainHashMatches = !!proof.chain_hash && proof.chain_hash === recomputedChainHash;
-    const signatureValid = verifyProofSignature(proof.chain_hash, proof.proof_signature);
-
-    return {
-      proof_id: proof.id,
-      verification_id: verification?.id ?? null,
-      chain_hash: proof.chain_hash ?? null,
-      prev_chain_hash: proof.prev_chain_hash ?? null,
-      recomputed_chain_hash: recomputedChainHash,
-      chain_hash_matches: chainHashMatches,
-      proof_signature: proof.proof_signature ?? null,
-      signing_status: presentProofSigning(proof).signing_status,
-      signed: presentProofSigning(proof).signed,
-      signing_public_key: proof.proof_signature
-        ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
-        : null,
-      signature_valid: signatureValid,
-      verified: chainHashMatches && signatureValid !== false,
-      verification_level: signatureValid === true ? 'signed_hash_chain' : 'hash_chain',
-      // Explicit, not inferable from the fields above: this call checked ONE
-      // record, not the chain it belongs to. See GET /api/proof/chain/verify.
-      scope: 'single_record',
-      note:
-        'This confirms only that this one record is internally self-consistent. It does not ' +
-        "confirm this record's predecessor is unaltered — call GET /api/proof/chain/verify " +
-        'to verify the full chain back to genesis.',
-      checked_at: new Date().toISOString(),
-    };
-  }
-
-  // ---------------------------------------------------------------------------
-  // GET /api/proof/:id
-  // Fetch a saved ProofRecord by id.
-  // ---------------------------------------------------------------------------
-
-  @Get('proof/:id')
-  @Public()
-  @ApiOperation({ summary: 'Fetch a proof record by ID' })
-  async getProof(
-    @Param('id') id: string,
-    @CurrentUser() user: AuthenticatedUser | null | undefined,
-  ) {
-    const { proof, verification } = await this.proofService.getProofWithVerificationRunUnscoped(id);
-
-    // Retention gate: if proof is expired/archived, return a minimal notice.
-    if (isRetentionExpired(proof)) {
-      return {
-        proof_id: proof.id,
-        product: proof.product,
-        proof_status: proof.proofStatus,
-        created_at: proof.createdAt,
-        retention_expired: true,
-        message: 'This proof has been archived or expired per the retention policy.',
-        verified_by: 'Chain Verify',
-      };
-    }
-
-    // Determine whether the caller owns this proof.
-    const callerOrgId = user ? await this.resolveOrgForUser(user) : null;
-    const isOwner =
-      callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID && callerOrgId === proof.orgId;
-
-    if (isOwner) {
-      // Full response for authenticated owning-org member.
-      return {
-        proof_id: proof.id,
-        org_id: proof.orgId,
-        product: proof.product,
-        subject: proof.subject,
-        summary: proof.summary,
-        final_decision: proof.finalDecision,
-        proof_status: proof.proofStatus,
-        evidence: Array.isArray(proof.evidence) ? proof.evidence : [],
-        timeline: Array.isArray(proof.timeline) ? proof.timeline : [],
-        export_urls: Array.isArray(proof.exportUrls) ? proof.exportUrls : [],
-        chain_hash: proof.chain_hash ?? null,
-        prev_chain_hash: proof.prev_chain_hash ?? null,
-        proof_signature: proof.proof_signature ?? null,
-        signing_status: presentProofSigning(proof).signing_status,
-        signed: presentProofSigning(proof).signed,
-        signing_public_key: proof.proof_signature
-          ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
-          : null,
-        conduit_proof_id: proof.conduit_proof_id ?? null,
-        created_at: proof.createdAt,
-        verification: verification
-          ? {
-              verification_id: verification.id,
-              verification_status: statusToApi(verification.status as ProofRunStatus),
-              risk_level: verification.riskLevel.toLowerCase(),
-              confidence:
-                verification.confidence !== null && verification.confidence !== undefined
-                  ? normaliseConfidence(verification.confidence)
-                  : null,
-            }
-          : null,
-      };
-    }
-
-    // Wrong-org authenticated user → 404 to avoid leaking existence to non-owners.
-    if (user && callerOrgId !== null && callerOrgId !== ANONYMOUS_ORG_ID) {
-      throw new NotFoundException(`ProofRecord ${id} not found`);
-    }
-
-    // Public / unauthenticated caller — return redacted summary only.
-    // Excludes: raw submitted input, raw model output, invoice/vendor/bank/payment
-    // details, evidence array, uploaded files, internal notes, orgId/userId,
-    // private request payloads. Includes: public tamper-evidence fields only.
-    const issueCount = Array.isArray(verification?.issuesFound)
-      ? (verification!.issuesFound as unknown[]).length
-      : 0;
-    return {
-      proof_id: proof.id,
-      product: proof.product,
-      source_type: proof.verificationRunId ? 'api_output' : null,
-      created_at: proof.createdAt,
-      verification_timestamp: verification?.updatedAt ?? verification?.createdAt ?? null,
-      verification_status: verification ? statusToApi(verification.status as ProofRunStatus) : null,
-      risk_level: verification ? verification.riskLevel.toLowerCase() : null,
-      issues_count: issueCount,
-      chain_hash: proof.chain_hash ?? null,
-      prev_chain_hash: proof.prev_chain_hash ?? null,
-      signature_present: presentProofSigning(proof).signed,
-      signing_status: presentProofSigning(proof).signing_status,
-      signing_public_key: proof.proof_signature
-        ? (process.env['PROOF_SIGNING_PUBLIC_KEY'] ?? null)
-        : null,
-      final_decision: proof.finalDecision,
-      verified_by: 'Chain Verify',
-      redacted: true,
-    };
-  }
-
-  // Map a persisted SoftwareDeliveryVerification (+results) to the same response
-  // shape POST /api/verify returns, so retrieval is consistent with creation.
-  // confidence and recommended_action are not persisted, so they are recomputed
-  // from the stored check counts using the same scoring rules as the orchestrator.
-  private formatSoftwareDeliveryRecord(
-    record: {
-      proofId: string;
-      overallStatus: string;
-      tier: string;
-      jobType: string;
-      escalated: boolean;
-      escalationReason: string | null;
-      buyerSummary: string | null;
-      checksPassed: number;
-      checksFailed: number;
-      checksWarning: number;
-      checksSkipped: number;
-      repoOwner?: string | null;
-      repoName?: string | null;
-      beforeSha?: string | null;
-      afterSha?: string | null;
-      prNumber?: number | null;
-      deployUrl?: string | null;
-      jobStartedAt?: Date | null;
-      createdAt?: Date | null;
-      results: Array<{
-        checkId: string;
-        checkName: string;
-        status: string;
-        detail: string | null;
-        durationMs: number | null;
-        evidence: unknown;
-      }>;
-    },
-    options: { redacted?: boolean } = {},
-  ) {
-    const redacted = options.redacted === true;
-    const verificationStatus = record.overallStatus.toLowerCase().replaceAll('_', '-');
-    const confidence = Math.max(
-      0,
-      Math.min(1, 1 - record.checksFailed * 0.15 - record.checksWarning * 0.05),
-    );
-    const recommendedAction =
-      record.overallStatus === 'FAILED'
-        ? 'blocked'
-        : record.overallStatus === 'NEEDS_REVIEW' || record.checksWarning > 0
-          ? 'human_review'
-          : 'approved';
-    const issuesFound = record.results
-      .filter((r) => r.status === 'FAIL' || r.status === 'WARNING')
-      .map((r) => ({
-        check_id: r.checkId,
-        check_name: r.checkName,
-        status: r.status,
-        // Withhold free-text detail from non-owners (may carry repo internals).
-        ...(redacted ? {} : { detail: r.detail }),
-      }));
-    // FIX 1 (C2/H3): repo identity fields, deploy_url, and buyer summary are
-    // redacted for non-owning callers. Only proof_id, source_type,
-    // verification_status, confidence, tier_run, job_type, check counts,
-    // recommended_action, and redacted:true are always visible.
-    return {
-      proof_id: record.proofId,
-      source_type: 'software_delivery',
-      verification_status: verificationStatus,
-      confidence: Math.round(confidence * 100) / 100,
-      tier_run: record.tier,
-      job_type: record.jobType,
-      ...(redacted
-        ? {}
-        : {
-            repo_owner: record.repoOwner ?? null,
-            repo_name: record.repoName ?? null,
-            before_sha: record.beforeSha ?? null,
-            after_sha: record.afterSha ?? null,
-            pr_number: record.prNumber ?? null,
-            deploy_url: record.deployUrl ?? null,
-          }),
-      job_started_at: record.jobStartedAt ? record.jobStartedAt.toISOString() : null,
-      created_at: record.createdAt ? record.createdAt.toISOString() : null,
-      escalated: record.escalated,
-      escalation_reason: record.escalationReason ?? undefined,
-      summary: redacted ? '' : (record.buyerSummary ?? ''),
-      checks_passed: record.checksPassed,
-      checks_failed: record.checksFailed,
-      checks_warning: record.checksWarning,
-      checks_skipped: record.checksSkipped,
-      issues_found: issuesFound,
-      recommended_action: recommendedAction,
-      ...(redacted ? { redacted: true } : {}),
-      results: record.results.map((r) => ({
-        check_id: r.checkId,
-        check_name: r.checkName,
-        status: r.status,
-        duration_ms: r.durationMs,
-        // detail/evidence are free-text that can carry repo internals (paths,
-        // diffs) — withheld from non-owning callers. issues_found above still
-        // surfaces failed/warning check names without the raw evidence body.
-        ...(redacted ? {} : { detail: r.detail, evidence: r.evidence }),
-      })),
-    };
-  }
-
-  // ---------------------------------------------------------------------------
-  // GET /api/usage
-  // Return verification usage for the caller's org with plan-aware limits.
-  // Response: { used, remaining, limit, plan, period_start, period_end }
-  // ---------------------------------------------------------------------------
-
-  @Get('usage')
-  @Public()
-  @ApiOperation({ summary: 'Return verification usage and plan limits for the caller org' })
-  async getUsage(
-    @CurrentUser() user: AuthenticatedUser | null | undefined,
-    @Req() req: Request,
-    @Query('product') product?: string,
-  ) {
-    const now = new Date();
-    const calMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const calMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-    const freePlan = resolveVerifyApiPlan('free');
-
-    if (!user) {
-      // Partition the demo quota per IP so a single caller can't see (or
-      // exhaust) the global anonymous pool. See Issue #8 in
-      // customer-flow-qa/master-issues.md.
-      const ip = clientIpFromRequest(req);
-      const { used } = await getDemoIpUsage(ip);
-      const limit = DEMO_PER_IP_MONTHLY_LIMIT;
-      return {
-        used,
-        remaining: Math.max(0, limit - used),
-        limit,
-        plan: freePlan.slug,
-        retention_days: freePlan.retentionDays,
-        overage_cents: freePlan.overageCents,
-        period_start: calMonthStart.toISOString(),
-        period_end: calMonthEnd.toISOString(),
-        scope: 'per_ip_demo',
-      };
-    }
-
-    const orgId = await this.resolveOrgForUser(user);
-
-    if (product === 'software-delivery' || product === 'software_delivery') {
-      const calMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      const calMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-      const limit = await this.resolveSoftwareDeliveryMonthlyLimit(orgId);
-      const used = 0;
-      return {
-        used,
-        remaining: typeof limit === 'number' ? Math.max(0, limit - used) : null,
-        limit,
-        runs_this_month: used,
-        runs_limit: limit,
-        plan: (await this.resolveSoftwareDeliveryPlanSlug(orgId)) ?? freePlan.slug,
-        retention_days: freePlan.retentionDays,
-        overage_cents: freePlan.overageCents,
-        period_start: calMonthStart.toISOString(),
-        period_end: calMonthEnd.toISOString(),
-        product: SOFTWARE_DELIVERY_USAGE_PRODUCT,
-      };
-    }
-
-    // When ?product= is specified, prefer ProofProductEntitlement quota
-    if (product && ['verify-api', 'agent-gate', 'audit-proof', 'invoice-proof'].includes(product)) {
-      const proofType =
-        product === 'invoice-proof'
-          ? ProofProductType.INVOICE_PROOF
-          : product === 'audit-proof'
-            ? ProofProductType.AUDIT_PROOF
-            : ProofProductType.VERIFY_API;
-
-      const quota = await this.proofBilling.resolveProofQuota(orgId, proofType);
-      const entitlement = await this.proofBilling.getActiveProofEntitlement(orgId, proofType);
-
-      const periodStart = entitlement?.periodStart ?? calMonthStart;
-      const periodEnd = entitlement?.periodEnd ?? calMonthEnd;
-
-      const used = await this.prisma.verificationRun.count({
-        where: { orgId, createdAt: { gte: periodStart, lte: periodEnd } },
-      });
-
-      const limit = quota.monthlyLimit;
-      return {
-        used,
-        remaining: typeof limit === 'number' ? Math.max(0, limit - used) : null,
-        limit,
-        plan: quota.planSlug,
-        retention_days: null,
-        overage_cents: null,
-        period_start: periodStart.toISOString(),
-        period_end: periodEnd.toISOString(),
-      };
-    }
-
-    const quota = await this.proofBilling.resolveProofQuota(orgId, ProofProductType.VERIFY_API);
-    const entitlement = await this.proofBilling.getActiveProofEntitlement(orgId, ProofProductType.VERIFY_API);
-    const periodStart = entitlement?.periodStart ?? calMonthStart;
-    const periodEnd = entitlement?.periodEnd ?? calMonthEnd;
-    const planConfig = resolveVerifyApiPlan(quota.planSlug);
-    const limit = quota.monthlyLimit ?? planConfig.monthlyRuns;
-
-    const used = await this.prisma.verificationRun.count({
-      where: { orgId, createdAt: { gte: periodStart, lte: periodEnd } },
-    });
-
-    return {
-      used,
-      remaining: typeof limit === 'number' ? Math.max(0, limit - used) : null,
-      limit,
-      plan: planConfig.slug,
-      retention_days: planConfig.retentionDays,
-      overage_cents: planConfig.overageCents,
-      period_start: periodStart.toISOString(),
-      period_end: periodEnd.toISOString(),
-    };
-  }
-
-  private async resolveSoftwareDeliveryPlanSlug(orgId: string): Promise<string> {
+  async resolveSoftwareDeliveryPlanSlug(orgId: string): Promise<string> {
     const quota = await this.proofBilling.resolveProofQuota(orgId, ProofProductType.VERIFY_API);
     return quota.planSlug;
   }
 
-  private async resolveOrgForUser(user: AuthenticatedUser | null | undefined): Promise<string> {
+  async resolveOrgForUser(user: AuthenticatedUser | null | undefined): Promise<string> {
     if (!user) return ANONYMOUS_ORG_ID;
     const explicitOrg = (user as AuthenticatedUser & { organizationId?: string }).organizationId;
     return explicitOrg ?? user.id;
   }
 
-  private async resolveSoftwareDeliveryMonthlyLimit(orgId: string): Promise<number | null> {
+  async resolveSoftwareDeliveryMonthlyLimit(orgId: string): Promise<number | null> {
     const quota = await this.proofBilling.resolveProofQuota(orgId, ProofProductType.VERIFY_API);
     return quota.monthlyLimit ?? resolveVerifyApiPlan('free').monthlyRuns;
   }
-
 }

@@ -9,7 +9,8 @@ import { BillingModule } from './modules/billing/billing.module.js';
 import { ContactModule } from './modules/contact/contact.module.js';
 import { UserDashboardModule } from './modules/user-dashboard/user-dashboard.module.js';
 import { CustomerAuthModule } from './modules/customer-auth/customer-auth.module.js';
+import { AptriaBrokerModule } from './modules/aptria-broker/aptria-broker.module.js';
 
-@Module({imports:[RateLimitingModule,DatabaseModule,ChainVerifyAdaptersModule,VerificationModule,InvoiceProofModule,AdminModule,BillingModule,ContactModule,UserDashboardModule,CustomerAuthModule]})
+@Module({imports:[RateLimitingModule,DatabaseModule,ChainVerifyAdaptersModule,VerificationModule,InvoiceProofModule,AdminModule,BillingModule,ContactModule,UserDashboardModule,CustomerAuthModule,AptriaBrokerModule.register()]})
 export class AppModule {}
 

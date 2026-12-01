@@ -15,8 +15,9 @@ import { InvoiceProofController } from './invoice-proof.controller.js';
 
 function makeRequest(overrides: Partial<Request> = {}): Request {
   return {
-    headers: {},
-    ip: '203.0.113.5',
+    headers: { 'true-client-ip': '203.0.113.5' },
+    ip: '6.6.6.6', // never read (H-M2)
+    socket: { remoteAddress: '10.0.0.9' },
     ...overrides,
   } as unknown as Request;
 }
@@ -46,18 +47,18 @@ describe('POST /invoice-proof/scan-url — route wiring', () => {
     );
   });
 
-  it('resolves client IP from X-Forwarded-For when present, same as scan/scan-pdf', async () => {
+  it('uses the edge True-Client-IP, never req.ip or the leftmost X-Forwarded-For (A-M2, H-M2)', async () => {
     const scanUrl = vi.fn().mockResolvedValue({ status: 'SCANNED', ok: true, extraction: null, scan: null });
     const controller = new InvoiceProofController({ scanUrl } as never);
 
     await controller.scanUrl(
       { url: 'https://vendor.example.com/invoice' },
       null,
-      makeRequest({ headers: { 'x-forwarded-for': '198.51.100.7, 10.0.0.1' } }),
+      makeRequest({ headers: { 'x-forwarded-for': '198.51.100.7, 10.0.0.1', 'true-client-ip': '203.0.113.5' } }),
       undefined,
     );
 
-    expect(scanUrl.mock.calls[0][2]).toBe('198.51.100.7');
+    expect(scanUrl.mock.calls[0][2]).toBe('203.0.113.5');
   });
 
   it('rejects a missing url BEFORE calling the service', async () => {

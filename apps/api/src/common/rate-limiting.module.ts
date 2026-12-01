@@ -1,7 +1,9 @@
 import 'reflect-metadata';
-import { Module, type ExecutionContext } from '@nestjs/common';
+import { Injectable, Module, type ExecutionContext } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule, type ThrottlerModuleOptions } from '@nestjs/throttler';
+
+import { resolveClientIp } from './client-ip.js';
 
 /** Metadata key prefix @nestjs/throttler v6 uses for `@Throttle` limits (not exported by the package). */
 const THROTTLER_LIMIT = 'THROTTLER:LIMIT';
@@ -42,12 +44,25 @@ export function buildThrottlerOptions(): ThrottlerModuleOptions {
 }
 
 /**
- * Global rate limiting. In-memory storage (per API instance); the tracker is `req.ip`,
- * which is the real client address only when Express `trust proxy` is configured (main.ts).
+ * Throttler keyed on the same client identity as the InvoiceProof free-scan gate:
+ * the edge's True-Client-IP (else the socket peer; H-M2), or the web proxy's visitor IP
+ * only when the shared proxy secret matches (A-M2, RULINGS X3/X5). Without this, every
+ * website visitor proxied through the web app would share the web server's bucket.
+ */
+@Injectable()
+export class ClientIpThrottlerGuard extends ThrottlerGuard {
+  protected override async getTracker(req: Record<string, any>): Promise<string> {
+    return resolveClientIp(req as Parameters<typeof resolveClientIp>[0]);
+  }
+}
+
+/**
+ * Global rate limiting. In-memory storage (per API instance); the tracker is the
+ * resolved client IP (see ClientIpThrottlerGuard).
  */
 @Module({
   imports: [ThrottlerModule.forRoot(buildThrottlerOptions())],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: ClientIpThrottlerGuard }],
   exports: [ThrottlerModule],
 })
 export class RateLimitingModule {}

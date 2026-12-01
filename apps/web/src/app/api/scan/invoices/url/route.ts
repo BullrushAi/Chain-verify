@@ -27,9 +27,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'A "url" field is required' }, { status: 400 });
   }
 
-  return proxyToApi(upstreamUrl('/scan-url', request), {
+  const upstream = upstreamUrl('/scan-url', request);
+  return proxyToApi(upstream, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...forwardHeaders(request) },
+    headers: { 'Content-Type': 'application/json', ...forwardHeaders(request, upstream, 'POST') },
     body: JSON.stringify({ url }),
   });
 }

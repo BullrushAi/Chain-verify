@@ -25,11 +25,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
+  const upstream = upstreamUrl('/scan', request);
   return proxyToApi(
-    upstreamUrl('/scan', request),
+    upstream,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...forwardHeaders(request) },
+      headers: { 'Content-Type': 'application/json', ...forwardHeaders(request, upstream, 'POST') },
       body: JSON.stringify(body),
     },
     { sessionHistoryUsed: requestedSessionHistory(body) },

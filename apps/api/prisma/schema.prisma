@@ -657,3 +657,80 @@ model CustomerSession {
   @@map("customer_sessions")
 }
 
+
+// ---------------------------------------------------------------------------
+// Aptria keyless proof broker (P05f(a), migration 20261116000000_aptria_broker).
+// Additive tables only: no foreign keys and no change to any existing table (C14).
+// Times are epoch milliseconds (BIGINT), written by the broker; no database defaults.
+// ---------------------------------------------------------------------------
+
+/// Durable replay protection: a nonce is claimed here before any verification runs (C9).
+model AptriaBrokerNonce {
+  installId String @map("install_id")
+  nonce     String
+  expiresAt BigInt @map("expires_at")
+
+  @@id([installId, nonce])
+  @@index([expiresAt], map: "aptria_broker_nonce_expires_idx")
+  @@map("aptria_broker_nonce")
+}
+
+/// One row per namespaced operation (tenant, install, product, operationId).
+model AptriaBrokerIdempotency {
+  opKey       String @id @map("op_key")
+  payloadHash String @map("payload_hash")
+  state       String
+  httpStatus  Int?   @map("http_status")
+  response    Json?
+  atMs        BigInt @map("at_ms")
+
+  @@index([state, atMs], map: "aptria_broker_idempotency_state_at_idx")
+  @@map("aptria_broker_idempotency")
+}
+
+/// Fixed-window counters shared by every instance (per-minute and per-day buckets).
+model AptriaBrokerQuota {
+  bucket      String
+  windowStart BigInt @map("window_start")
+  used        Int
+
+  @@id([bucket, windowStart])
+  @@index([windowStart], map: "aptria_broker_quota_window_idx")
+  @@map("aptria_broker_quota")
+}
+
+/// Single-row high-water mark of the accepted signed registry (rollback refusal, C11).
+model AptriaBrokerRegistryState {
+  id              Int    @id @db.SmallInt
+  highestSerial   BigInt @map("highest_serial")
+  signatureSha256 String @map("signature_sha256")
+
+  @@map("aptria_broker_registry_state")
+}
+
+/// Append-only record of operator actions (bind, unbind, create-identity, clear-hold).
+model AptriaBrokerOperatorAudit {
+  id         BigInt  @id @default(autoincrement())
+  atMs       BigInt  @map("at_ms")
+  action     String
+  subject    String
+  priorState String? @map("prior_state")
+  operator   String
+  reason     String
+
+  @@index([atMs], map: "aptria_broker_operator_audit_at_idx")
+  @@map("aptria_broker_operator_audit")
+}
+
+/// Operator-written allow-list: an ApiIdentity the broker may act as, pinned to one organization (C5).
+/// Plain ids, deliberately no relation: the migration adds no foreign key to existing tables.
+model AptriaBrokerIdentityBinding {
+  apiIdentityId  String @id @map("api_identity_id")
+  organizationId String @map("organization_id")
+  tenantId       String @map("tenant_id")
+  createdAtMs    BigInt @map("created_at_ms")
+  createdBy      String @map("created_by")
+
+  @@index([organizationId], map: "aptria_broker_identity_binding_org_idx")
+  @@map("aptria_broker_identity_binding")
+}
