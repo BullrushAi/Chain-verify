@@ -83,7 +83,7 @@ describe('createConfiguredApp (the factory main.ts uses)', () => {
   it('`trust proxy` is set in exactly one source file (common/trust-proxy.ts), exactly once', () => {
     const hits = sourceFiles(SRC).flatMap((file) => {
       const n = (readFileSync(file, 'utf8').match(/\.(?:set|enable|disable)\(\s*['"`]\s*trust\s+proxy/gi) ?? []).length;
-      return n ? [[relative(SRC, file), n] as const] : [];
+      return n ? [[relative(SRC, file).replace(/\\/g, '/'), n] as const] : [];
     });
     expect(hits).toEqual([['common/trust-proxy.ts', 1]]);
   });

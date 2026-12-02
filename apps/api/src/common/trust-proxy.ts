@@ -9,7 +9,7 @@ import { Logger } from '@nestjs/common';
  * Render's Cloudflare edge, `req.ip` under this setting followed the caller's leftmost
  * XFF entry, so per-IP limits no longer use `req.ip`; they use the edge's
  * True-Client-IP, else the socket peer (common/client-ip.ts directClientIp). The
- * in-host broker (Bob's code) still reads `req.ip`.
+ * in-host broker keys on the same directClientIp, never `req.ip`.
  *
  * Parsing is strict: only a plain base-10 non-negative integer (surrounding
  * whitespace allowed) up to MAX_TRUST_PROXY_HOPS is accepted. `trust proxy = true`
